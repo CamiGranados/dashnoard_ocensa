@@ -155,6 +155,30 @@
   --login-info-border:        #b7d7fb;
   --login-font-mono:          ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
 
+  /* — Crear contraseña (src/app/auth/set-password). Misma paleta que el correo de invitación — */
+  --setpwd-primary:           #0B3460;
+  --setpwd-primary-hover:     #0f437a;
+  --setpwd-primary-shadow:    rgba(11, 52, 96, 0.22);
+  --setpwd-text:              #0F2744;
+  --setpwd-body:              #475569;
+  --setpwd-muted:             #64748B;
+  --setpwd-page-bg:           #EEF2F7;
+  --setpwd-card-border:       #E2E8F0;
+  --setpwd-card-shadow:       0 12px 32px rgba(15, 39, 68, 0.06);
+  --setpwd-input-bg:          #F5F7FB;
+  --setpwd-input-border:      #DDE3EC;
+  --setpwd-focus-ring:        rgba(11, 52, 96, 0.16);
+  --setpwd-success:           #15803D;
+  --setpwd-success-bg:        #e8f5ec;
+  --setpwd-error:             #DC2626;
+  --setpwd-error-bg:          #fdecec;
+  /* Barra de fortaleza: Débil · Regular · Buena · Fuerte */
+  --setpwd-strength-empty:    #E2E8F0;
+  --setpwd-strength-weak:     #DC2626;
+  --setpwd-strength-fair:     #D97706;
+  --setpwd-strength-good:     #0B3460;
+  --setpwd-strength-strong:   #15803D;
+
   /* — Modales de formulario (auth/user-list/components/register-user-modal) — */
   --modal-overlay:            rgba(15, 23, 42, 0.6);
   --modal-shadow:             0 24px 64px rgba(15, 23, 42, 0.28);

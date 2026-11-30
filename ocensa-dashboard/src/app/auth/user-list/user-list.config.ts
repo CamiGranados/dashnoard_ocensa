@@ -1,59 +1,41 @@
-import { EstadoCuenta, RolPlataforma } from '../../core/models/cuenta-autorizada.model';
+import { ROLE_NAMES } from '../../core/models/role.model';
 
-/** Cómo se pinta un rol: texto de la píldora, icono y modificador CSS (ver `user-list.css`). */
-export interface RolVista {
-  label: string;
+/** Cómo se pinta la píldora de un rol (ver `user-list.css`). El texto es el nombre del backend. */
+export interface RolEstilo {
   icon: string;
   cssClass: string;
 }
 
-/** Fuente única del mapeo rol → píldora. El template sólo lee de aquí. */
-export const ROL_CONFIG: Record<RolPlataforma, RolVista> = {
-  ADMIN: {
-    label: 'Control Total / Admin',
-    icon: 'pi pi-shield',
-    cssClass: 'user-list__rol--admin',
-  },
-  SUPERADMIN: {
-    label: 'Ingesta & LIMS',
-    icon: 'fa-solid fa-flask',
-    cssClass: 'user-list__rol--ingesta',
-  },
-  OPERADOR: {
-    label: 'Operación & Dosificación',
-    icon: 'pi pi-sliders-h',
-    cssClass: 'user-list__rol--operacion',
-  },
-  SOLO_LECTURA: {
-    label: 'Solo Lectura - Dashboards',
-    icon: 'pi pi-eye',
-    cssClass: 'user-list__rol--lectura',
-  },
+/** Estilo por nombre de rol (`User.roleName`). Fuente única: el template sólo lee de aquí. */
+const ROL_ESTILO: Record<string, RolEstilo> = {
+  [ROLE_NAMES.Admin]: { icon: 'pi pi-shield', cssClass: 'user-list__rol--admin' },
+  [ROLE_NAMES.Operador]: { icon: 'pi pi-sliders-h', cssClass: 'user-list__rol--operacion' },
+  [ROLE_NAMES.SoloLectura]: { icon: 'pi pi-eye', cssClass: 'user-list__rol--lectura' },
 };
 
-/** Opciones del select "Rol" del modal de registro, en el mismo orden y con las mismas etiquetas. */
-export const OPCIONES_ROL = (Object.keys(ROL_CONFIG) as RolPlataforma[]).map((value) => ({
-  value,
-  label: ROL_CONFIG[value].label,
-}));
+/** Para un rol que se agregue en BD y aún no tenga estilo propio. */
+const ROL_ESTILO_POR_DEFECTO: RolEstilo = { icon: 'pi pi-id-card', cssClass: 'user-list__rol--otro' };
+
+export function estiloDeRol(nombre: string): RolEstilo {
+  return ROL_ESTILO[nombre] ?? ROL_ESTILO_POR_DEFECTO;
+}
 
 export interface EstadoVista {
   label: string;
   cssClass: string;
 }
 
-export const ESTADO_CONFIG: Record<EstadoCuenta, EstadoVista> = {
-  ACTIVO: { label: 'Activo', cssClass: 'user-list__estado--activo' },
-  INACTIVO: { label: 'Inactivo', cssClass: 'user-list__estado--inactivo' },
-  BLOQUEADO: { label: 'Bloqueado', cssClass: 'user-list__estado--bloqueado' },
-};
+const ESTADO_ACTIVO: EstadoVista = { label: 'Activo', cssClass: 'user-list__estado--activo' };
+const ESTADO_INACTIVO: EstadoVista = { label: 'Inactivo', cssClass: 'user-list__estado--inactivo' };
+
+export function estadoDe(isActive: boolean): EstadoVista {
+  return isActive ? ESTADO_ACTIVO : ESTADO_INACTIVO;
+}
 
 export const FILAS_POR_PAGINA = [10, 25, 50] as const;
 
-/** Minúsculas y sin tildes, para buscar "rincon" y encontrar "Rincón". */
-export function normalizarTexto(texto: string): string {
-  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
+/** Espera tras la última tecla antes de buscar en el servidor. */
+export const DEBOUNCE_BUSQUEDA_MS = 300;
 
 /** "Fernando Duarte" → "FD"; "Sofía" → "S". */
 export function inicialesDe(nombre: string): string {

@@ -6,6 +6,11 @@ export const routes: Routes = [
     path: 'login',
     loadComponent: () => import('./auth/login/login').then(m => m.Login),
   },
+  // Pública (sin guard): enlace del correo de invitación, ?token=...
+  {
+    path: 'crear-contrasena',
+    loadComponent: () => import('./auth/set-password/set-password').then(m => m.SetPassword),
+  },
   {
     path: '',
     loadComponent: () => import('./layout/shell/shell').then(m => m.Shell),

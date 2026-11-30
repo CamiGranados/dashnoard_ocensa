@@ -1,11 +1,13 @@
-import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
-import { NuevoUsuario } from '../../../../core/models/cuenta-autorizada.model';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ValidationErrors, ValidatorFn } from '@angular/forms';
+import { UserRequest } from '../../../../core/models/user.model';
 
-export type CampoRegistro = keyof NuevoUsuario;
+/** Controles del formulario (UI en español); al enviar se traducen a `UserRequest`. */
+export type CampoRegistro = 'nombres' | 'apellidos' | 'correo' | 'empresa' | 'rol';
 
-/** Opción de un `<select>` del modal. */
-export interface OpcionSelect<T extends string = string> {
-  value: T;
+/** Opción de un `<select>` del modal: `value` es el Id que espera el backend. */
+export interface OpcionSelect {
+  value: number;
   label: string;
 }
 
@@ -55,50 +57,27 @@ export const ORDEN_CAMPOS: readonly CampoRegistro[] = [
   'rol',
 ];
 
-// --- Validadores ---
+// --- Validadores: las mismas reglas de `UserRequestDto` en el backend ---
 
-export const NOMBRE_MIN = 2;
-export const NOMBRE_MAX = 60;
-
-/** Letras (con tildes/ñ) y espacios. */
-const SOLO_LETRAS = /^[\p{L}\p{M}\s]+$/u;
-const CORREO = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
-
-function texto(control: AbstractControl): string {
-  return String(control.value ?? '').trim();
-}
+/** Longitudes máximas de `Users.FirstName` / `LastName` / `Email`. */
+export const MAX_LONGITUD = { nombres: 100, apellidos: 100, correo: 150 } as const;
 
 /** Como `Validators.required`, pero un valor de sólo espacios también cuenta como vacío. */
 export const textoRequerido: ValidatorFn = (control): ValidationErrors | null =>
-  texto(control) ? null : { required: true };
+  String(control.value ?? '').trim() ? null : { required: true };
 
-/** 2–60 caracteres, sólo letras y espacios. El vacío se deja a `textoRequerido`. */
-export const nombrePersona: ValidatorFn = (control): ValidationErrors | null => {
-  const valor = texto(control);
-  if (!valor) return null;
-  if (valor.length < NOMBRE_MIN || valor.length > NOMBRE_MAX) {
-    return { longitud: { min: NOMBRE_MIN, max: NOMBRE_MAX } };
+/** Texto del error que se muestra debajo de un campo. */
+export function mensajeDeError(campo: CampoRegistro, errores: ValidationErrors): string {
+  // Mensaje que devolvió el backend (400/409), p.ej. "Ya existe un usuario con este correo."
+  if (typeof errores['servidor'] === 'string') return errores['servidor'];
+  if (errores['required']) {
+    if (campo === 'empresa') return 'Seleccione una empresa.';
+    if (campo === 'rol') return 'Seleccione un rol.';
+    return 'Este campo es obligatorio.';
   }
-  return SOLO_LETRAS.test(valor) ? null : { soloLetras: true };
-};
-
-/** Formato `usuario@dominio.tld`. El vacío se deja a `textoRequerido`. */
-export const correoValido: ValidatorFn = (control): ValidationErrors | null => {
-  const valor = texto(control);
-  return !valor || CORREO.test(valor) ? null : { correo: true };
-};
-
-export const MENSAJES_ERROR: Record<string, string> = {
-  longitud: `Debe tener entre ${NOMBRE_MIN} y ${NOMBRE_MAX} caracteres.`,
-  soloLetras: 'Solo se permiten letras y espacios.',
-  correo: 'Ingrese un correo válido (usuario@empresa.com).',
-};
-
-/** Mensaje de "obligatorio" según el tipo de campo (los `<select>` piden "Seleccione…"). */
-export function mensajeRequerido(campo: CampoRegistro, empresaEsSelect: boolean): string {
-  if (campo === 'rol') return 'Seleccione un rol.';
-  if (campo === 'empresa' && empresaEsSelect) return 'Seleccione una empresa.';
-  return 'Este campo es obligatorio.';
+  if (errores['maxlength']) return `Máximo ${errores['maxlength'].requiredLength} caracteres.`;
+  if (errores['correo']) return 'Ingrese un correo válido (usuario@empresa.com).';
+  return 'Valor no válido.';
 }
 
 // --- Normalización ---
@@ -108,13 +87,54 @@ function limpiar(valor: string): string {
   return valor.trim().replace(/\s+/g, ' ');
 }
 
-/** `trim()` en todo y correo en minúsculas. */
-export function normalizarUsuario(datos: NuevoUsuario): NuevoUsuario {
+export interface ValoresRegistro {
+  nombres: string;
+  apellidos: string;
+  correo: string;
+  empresa: number;
+  rol: number;
+}
+
+/** Valores ya validados del formulario → cuerpo de `POST /users` (trim, correo en minúsculas). */
+export function aUserRequest(valores: ValoresRegistro): UserRequest {
   return {
-    nombres: limpiar(datos.nombres),
-    apellidos: limpiar(datos.apellidos),
-    correo: datos.correo.trim().toLowerCase(),
-    empresa: limpiar(datos.empresa),
-    rol: datos.rol,
+    firstName: limpiar(valores.nombres),
+    lastName: limpiar(valores.apellidos),
+    email: valores.correo.trim().toLowerCase(),
+    companyId: valores.empresa,
+    roleId: valores.rol,
   };
+}
+
+// --- Errores del backend ---
+
+/** Propiedad del DTO C# (clave de `errors` en ValidationProblemDetails) → control del formulario. */
+const CAMPO_POR_PROPIEDAD: Record<string, CampoRegistro> = {
+  firstname: 'nombres',
+  lastname: 'apellidos',
+  email: 'correo',
+  companyid: 'empresa',
+  roleid: 'rol',
+};
+
+/**
+ * Errores por campo de una respuesta 400/409 del backend (ValidationProblemDetails). P.ej. el
+ * 409 de correo duplicado → `{ correo: 'Ya existe un usuario con este correo.' }`.
+ * Objeto vacío si el error no trae errores de campo reconocibles.
+ */
+export function erroresDelServidor(error: unknown): Partial<Record<CampoRegistro, string>> {
+  if (!(error instanceof HttpErrorResponse) || (error.status !== 400 && error.status !== 409)) {
+    return {};
+  }
+  const errores: unknown = error.error?.errors;
+  if (!errores || typeof errores !== 'object') return {};
+
+  const resultado: Partial<Record<CampoRegistro, string>> = {};
+  for (const [propiedad, mensajes] of Object.entries(errores)) {
+    // Los errores de deserialización del JSON llegan como "$.companyId".
+    const campo = CAMPO_POR_PROPIEDAD[propiedad.replace(/^\$\./, '').toLowerCase()];
+    const mensaje: unknown = Array.isArray(mensajes) ? mensajes[0] : undefined;
+    if (campo && typeof mensaje === 'string') resultado[campo] = mensaje;
+  }
+  return resultado;
 }

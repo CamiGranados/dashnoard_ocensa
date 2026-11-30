@@ -249,16 +249,7 @@
   font-weight: 700;
 }
 
-.user-list__online {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-success);
-  box-shadow: 0 0 0 2px var(--color-success-bg);
-}
-
-/* --- Rol en plataforma: píldora (color por modificador, ver ROL_CONFIG) --- */
+/* --- Rol en plataforma: píldora (color por modificador, ver estiloDeRol en user-list.config) --- */
 .user-list__rol {
   display: inline-flex;
   align-items: center;
@@ -282,13 +273,14 @@
   color: var(--color-gray-dark);
 }
 
-.user-list__rol--ingesta,
+/* --otro: roles agregados en BD que aún no tienen estilo propio */
+.user-list__rol--otro,
 .user-list__rol--operacion {
   background: var(--color-info-light);
   color: var(--color-primary);
 }
 
-/* "Solo Lectura - Dashboards" puede partirse en 2 líneas */
+/* Un nombre de rol largo puede partirse en 2 líneas */
 .user-list__rol--lectura {
   max-width: 10.5rem;
   background: var(--color-info-bg);
@@ -328,11 +320,6 @@
 
 .user-list__estado--inactivo .user-list__estado-dot {
   background: var(--color-gray-mid);
-}
-
-.user-list__estado--bloqueado {
-  background: var(--color-danger-light);
-  color: var(--color-danger);
 }
 
 /* --- Acciones: p-button text/rounded en gris --- */

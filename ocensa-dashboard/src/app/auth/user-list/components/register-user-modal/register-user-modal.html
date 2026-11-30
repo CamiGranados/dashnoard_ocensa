@@ -65,40 +65,26 @@
             </div>
           }
 
-          <!-- Empresa: select si llega catálogo, texto libre si no -->
+          <!-- Empresa: select con el catálogo de empresas (value = Id) -->
           <div class="register-modal__field">
             <label class="register-modal__label" [for]="idDe('empresa')">Empresa</label>
             <div class="register-modal__control">
               <i class="register-modal__icon pi pi-building" aria-hidden="true"></i>
-              @if (empresas().length) {
-                <select
-                  class="register-modal__input register-modal__input--select"
-                  [class.register-modal__input--placeholder]="!form.controls.empresa.value"
-                  [class.register-modal__input--invalid]="mostrarError('empresa')"
-                  [id]="idDe('empresa')"
-                  formControlName="empresa"
-                  [attr.aria-invalid]="mostrarError('empresa')"
-                  [attr.aria-describedby]="mostrarError('empresa') ? idDe('empresa-error') : null"
-                >
-                  <option value="" disabled>Seleccione una empresa</option>
-                  @for (empresa of empresas(); track empresa) {
-                    <option [value]="empresa">{{ empresa }}</option>
-                  }
-                </select>
-                <i class="register-modal__chevron pi pi-chevron-down" aria-hidden="true"></i>
-              } @else {
-                <input
-                  class="register-modal__input"
-                  [class.register-modal__input--invalid]="mostrarError('empresa')"
-                  [id]="idDe('empresa')"
-                  type="text"
-                  formControlName="empresa"
-                  placeholder="Nombre de la empresa"
-                  autocomplete="organization"
-                  [attr.aria-invalid]="mostrarError('empresa')"
-                  [attr.aria-describedby]="mostrarError('empresa') ? idDe('empresa-error') : null"
-                />
-              }
+              <select
+                class="register-modal__input register-modal__input--select"
+                [class.register-modal__input--placeholder]="form.controls.empresa.value === null"
+                [class.register-modal__input--invalid]="mostrarError('empresa')"
+                [id]="idDe('empresa')"
+                formControlName="empresa"
+                [attr.aria-invalid]="mostrarError('empresa')"
+                [attr.aria-describedby]="mostrarError('empresa') ? idDe('empresa-error') : null"
+              >
+                <option [ngValue]="null" disabled>Seleccione una empresa</option>
+                @for (empresa of empresas(); track empresa.value) {
+                  <option [ngValue]="empresa.value">{{ empresa.label }}</option>
+                }
+              </select>
+              <i class="register-modal__chevron pi pi-chevron-down" aria-hidden="true"></i>
             </div>
             @if (mostrarError('empresa')) {
               <p class="register-modal__error" [id]="idDe('empresa-error')">
@@ -114,16 +100,16 @@
               <i class="register-modal__icon pi pi-shield" aria-hidden="true"></i>
               <select
                 class="register-modal__input register-modal__input--select"
-                [class.register-modal__input--placeholder]="!form.controls.rol.value"
+                [class.register-modal__input--placeholder]="form.controls.rol.value === null"
                 [class.register-modal__input--invalid]="mostrarError('rol')"
                 [id]="idDe('rol')"
                 formControlName="rol"
                 [attr.aria-invalid]="mostrarError('rol')"
                 [attr.aria-describedby]="mostrarError('rol') ? idDe('rol-error') : null"
               >
-                <option value="" disabled>Seleccione un rol</option>
+                <option [ngValue]="null" disabled>Seleccione un rol</option>
                 @for (rol of roles(); track rol.value) {
-                  <option [value]="rol.value">{{ rol.label }}</option>
+                  <option [ngValue]="rol.value">{{ rol.label }}</option>
                 }
               </select>
               <i class="register-modal__chevron pi pi-chevron-down" aria-hidden="true"></i>

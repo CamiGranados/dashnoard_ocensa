@@ -13,17 +13,17 @@ import {
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FocusTrap } from 'primeng/focustrap';
-import { NuevoUsuario, RolPlataforma } from '../../../../core/models/cuenta-autorizada.model';
+import { UserRequest } from '../../../../core/models/user.model';
+import { correoValido } from '../../../../shared/validators/correo.validator';
 import {
   CAMPOS_TEXTO,
   CampoRegistro,
-  MENSAJES_ERROR,
+  MAX_LONGITUD,
   ORDEN_CAMPOS,
   OpcionSelect,
-  correoValido,
-  mensajeRequerido,
-  nombrePersona,
-  normalizarUsuario,
+  aUserRequest,
+  erroresDelServidor,
+  mensajeDeError,
   textoRequerido,
 } from './register-user-modal.config';
 
@@ -52,15 +52,17 @@ export class RegisterUserModal {
 
   /** Abierto/cerrado. Two-way: `[(visible)]`. */
   readonly visible = model(false);
-  readonly roles = input.required<readonly OpcionSelect<RolPlataforma>[]>();
-  /** Catálogo de empresas. Vacío → el campo "Empresa" es texto libre. */
-  readonly empresas = input<readonly string[]>([]);
+  /** Roles activos (`GET /roles`): value = Id del rol. */
+  readonly roles = input.required<readonly OpcionSelect[]>();
+  /** Empresas (`GET /Tanks/listCompanies`): value = Id de la empresa. */
+  readonly empresas = input<readonly OpcionSelect[]>([]);
   /**
-   * Guarda el usuario (datos ya normalizados). Si la promesa resuelve, el modal se cierra; si
-   * rechaza, muestra el error encima del pie (el `message` de un `Error`, o uno genérico).
+   * Guarda el usuario (datos ya normalizados). Si la promesa resuelve, el modal se cierra. Si
+   * rechaza con un 400/409 del backend, cada mensaje va debajo de su campo (p.ej. correo
+   * duplicado → "Correo"); con cualquier otro error, el mensaje va encima del pie.
    * No se llama `onSubmit`: Angular bloquea los bindings `[on*]`.
    */
-  readonly submitHook = input.required<(usuario: NuevoUsuario) => Promise<unknown>>();
+  readonly submitHook = input.required<(usuario: UserRequest) => Promise<unknown>>();
 
   private readonly uid = `register-user-${siguienteId++}`;
   protected readonly camposTexto = CAMPOS_TEXTO;
@@ -68,11 +70,11 @@ export class RegisterUserModal {
   protected readonly errorGeneral = signal<string | null>(null);
 
   protected readonly form = this.fb.group({
-    nombres: ['', [textoRequerido, nombrePersona]],
-    apellidos: ['', [textoRequerido, nombrePersona]],
-    correo: ['', [textoRequerido, correoValido]],
-    empresa: ['', textoRequerido],
-    rol: this.fb.control<RolPlataforma | ''>('', Validators.required),
+    nombres: ['', [textoRequerido, Validators.maxLength(MAX_LONGITUD.nombres)]],
+    apellidos: ['', [textoRequerido, Validators.maxLength(MAX_LONGITUD.apellidos)]],
+    correo: ['', [textoRequerido, Validators.maxLength(MAX_LONGITUD.correo), correoValido]],
+    empresa: this.fb.control<number | null>(null, Validators.required),
+    rol: this.fb.control<number | null>(null, Validators.required),
   });
 
   /** Elemento con el foco al abrir (el botón "Agregar usuario"), para devolvérselo al cerrar. */
@@ -99,10 +101,7 @@ export class RegisterUserModal {
 
   protected mensajeError(campo: CampoRegistro): string {
     const errores = this.form.controls[campo].errors;
-    if (!errores) return '';
-    if (errores['required']) return mensajeRequerido(campo, this.empresas().length > 0);
-    const clave = Object.keys(errores).find((k) => k in MENSAJES_ERROR);
-    return clave ? MENSAJES_ERROR[clave] : 'Valor no válido.';
+    return errores ? mensajeDeError(campo, errores) : '';
   }
 
   protected cerrar(): void {
@@ -123,8 +122,8 @@ export class RegisterUserModal {
     if (this.guardando()) return;
     this.errorGeneral.set(null);
 
-    const { rol, ...resto } = this.form.getRawValue();
-    if (this.form.invalid || !rol) {
+    const { empresa, rol, ...resto } = this.form.getRawValue();
+    if (this.form.invalid || empresa === null || rol === null) {
       this.form.markAllAsTouched();
       this.enfocarPrimerInvalido();
       return;
@@ -133,14 +132,34 @@ export class RegisterUserModal {
     this.guardando.set(true);
     this.form.disable();
     try {
-      await this.submitHook()(normalizarUsuario({ ...resto, rol }));
+      await this.submitHook()(aUserRequest({ ...resto, empresa, rol }));
       this.guardando.set(false);
       this.visible.set(false);
     } catch (error) {
       this.guardando.set(false);
       this.form.enable();
-      this.errorGeneral.set(error instanceof Error && error.message ? error.message : ERROR_GENERICO);
+      this.mostrarErrorDeEnvio(error);
     }
+  }
+
+  /** Errores de campo del backend → debajo de su input; cualquier otro → alerta general. */
+  private mostrarErrorDeEnvio(error: unknown): void {
+    const porCampo = erroresDelServidor(error);
+    const campos = ORDEN_CAMPOS.filter((c) => porCampo[c]);
+
+    if (campos.length === 0) {
+      this.errorGeneral.set(error instanceof Error && error.message ? error.message : ERROR_GENERICO);
+      return;
+    }
+
+    // Después de `form.enable()` (que recalcula la validez). El error se limpia solo en cuanto el
+    // usuario edita el campo, porque los validadores vuelven a correr.
+    for (const campo of campos) {
+      const control = this.form.controls[campo];
+      control.setErrors({ servidor: porCampo[campo] });
+      control.markAsTouched();
+    }
+    this.enfocar(campos[0]);
   }
 
   private alAbrir(): void {

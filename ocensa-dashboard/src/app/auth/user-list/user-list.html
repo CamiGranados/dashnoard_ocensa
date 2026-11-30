@@ -1,3 +1,5 @@
+<p-toast />
+
 <div class="header">
   <div class="header-left">
     <h1 class="dashboard-title">Listado de Usuarios</h1>
@@ -17,12 +19,13 @@
 
 <app-register-user-modal
   [(visible)]="modalRegistroVisible"
-  [roles]="opcionesRol"
+  [roles]="opcionesRol()"
+  [empresas]="opcionesEmpresa()"
   [submitHook]="registrarUsuario"
 />
 
 
-<section class="panel user-list" aria-label="Directorio operativo de cuentas autorizadas">
+<section class="panel user-list" aria-label="Directorio de usuarios">
   <!-- 1. Encabezado de la card -->
   <app-card-header
     class="user-list__header"
@@ -32,14 +35,14 @@
     <span badge class="user-list__count">{{ total() }} Registros</span>
   </app-card-header>
 
-  <!-- Búsqueda (encima de la tabla) -->
+  <!-- Búsqueda (encima de la tabla; en el servidor, por nombre o correo) -->
   <div class="user-list__toolbar" role="search">
     <input
       pInputText
       type="search"
       class="user-list__search"
-      placeholder="Buscar usuario..."
-      aria-label="Buscar usuario"
+      placeholder="Buscar por nombre o correo..."
+      aria-label="Buscar usuario por nombre o correo"
       [ngModel]="busqueda()"
       (ngModelChange)="onBuscar($event)"
     />
@@ -55,10 +58,12 @@
     </button>
   </div>
 
-  <!-- 2. Tabla + 3. pie (paginador de p-table con plantillas izquierda/derecha) -->
+  <!-- 2. Tabla (lazy: la página la trae el servidor) + 3. pie (paginador con plantillas) -->
   <p-table
     class="user-list__table"
-    [value]="filasFiltradas()"
+    [value]="filas()"
+    [lazy]="true"
+    [totalRecords]="total()"
     [paginator]="true"
     [alwaysShowPaginator]="true"
     [rows]="filasPorPagina()"
@@ -66,12 +71,13 @@
     [showFirstLastIcon]="false"
     [pageLinks]="5"
     [scrollable]="true"
-    [tableStyle]="{ 'min-width': '64rem' }"
+    [tableStyle]="{ 'min-width': '72rem' }"
     (onPage)="onPage($event)"
   >
     <ng-template #header>
       <tr class="user-list__head-row">
         <th scope="col">Usuario &amp; Identidad</th>
+        <th scope="col">Empresa</th>
         <th scope="col">Rol en plataforma</th>
         <th scope="col">Último acceso</th>
         <th scope="col">Estado</th>
@@ -91,30 +97,28 @@
               aria-hidden="true"
             />
             <div class="user-list__stack">
-              <span class="user-list__name">
-                {{ fila.cuenta.nombre }}
-                @if (fila.cuenta.enLinea) {
-                  <span class="user-list__online" role="img" aria-label="En línea" title="En línea"></span>
-                }
-              </span>
-              <span class="user-list__mono">{{ fila.cuenta.email }}</span>
+              <span class="user-list__name">{{ fila.nombre }}</span>
+              <span class="user-list__mono">{{ fila.usuario.email }}</span>
             </div>
           </div>
         </td>
 
-        <!-- Rol en plataforma -->
+        <!-- Empresa -->
+        <td>{{ fila.usuario.companyName }}</td>
+
+        <!-- Rol en plataforma: el texto es el nombre del backend; color e icono por rol -->
         <td>
           <span class="user-list__rol {{ fila.rol.cssClass }}">
             <i class="user-list__rol-icon {{ fila.rol.icon }}" aria-hidden="true"></i>
-            <span>{{ fila.rol.label }}</span>
+            <span>{{ fila.usuario.roleName }}</span>
           </span>
         </td>
 
-        <!-- Último acceso -->
+        <!-- Último acceso (null hasta que exista el login) -->
         <td>
-          <div class="user-list__stack">
-            <span class="user-list__strong">{{ fila.cuenta.ultimoAcceso | fechaRelativa }}</span>
-          </div>
+          <span class="user-list__strong">
+            {{ fila.usuario.lastAccessAt ? (fila.usuario.lastAccessAt | fechaRelativa) : 'Nunca' }}
+          </span>
         </td>
 
         <!-- Estado -->
@@ -136,30 +140,30 @@
               icon="pi pi-pencil"
               [text]="true"
               [rounded]="true"
-              [ariaLabel]="'Editar a ' + fila.cuenta.nombre"
+              [ariaLabel]="'Editar a ' + fila.nombre"
               pTooltip="Editar"
               tooltipPosition="top"
-              (onClick)="onEditar(fila.cuenta)"
+              (onClick)="onEditar(fila.usuario)"
             />
             <p-button
               class="user-list__action"
               icon="pi pi-history"
               [text]="true"
               [rounded]="true"
-              [ariaLabel]="'Historial de accesos de ' + fila.cuenta.nombre"
+              [ariaLabel]="'Historial de accesos de ' + fila.nombre"
               pTooltip="Historial de accesos"
               tooltipPosition="top"
-              (onClick)="onVerHistorial(fila.cuenta)"
+              (onClick)="onVerHistorial(fila.usuario)"
             />
             <p-button
               class="user-list__action"
               icon="pi pi-ellipsis-v"
               [text]="true"
               [rounded]="true"
-              [ariaLabel]="'Más acciones para ' + fila.cuenta.nombre"
+              [ariaLabel]="'Más acciones para ' + fila.nombre"
               pTooltip="Más acciones"
               tooltipPosition="top"
-              (onClick)="abrirMenu($event, menuAcciones, fila.cuenta)"
+              (onClick)="abrirMenu($event, menuAcciones, fila.usuario)"
             />
           </div>
         </td>
@@ -168,11 +172,15 @@
 
     <ng-template #emptymessage>
       <tr>
-        <td colspan="5" class="user-list__empty">
-          @if (busqueda().trim()) {
+        <td colspan="6" class="user-list__empty">
+          @if (errorCarga()) {
+            No se pudo cargar el listado de usuarios. Intente de nuevo en unos minutos.
+          } @else if (cargando()) {
+            Cargando usuarios…
+          } @else if (busqueda().trim()) {
             No hay usuarios que coincidan con «{{ busqueda().trim() }}».
           } @else {
-            No hay cuentas autorizadas registradas.
+            No hay usuarios registrados.
           }
         </td>
       </tr>
@@ -182,7 +190,7 @@
       <div class="user-list__footer-start">
         <span>
           Mostrando <strong>{{ rango().desde }}-{{ rango().hasta }}</strong> de
-          <strong>{{ totalFiltrado() }}</strong> usuarios registrados
+          <strong>{{ total() }}</strong> usuarios registrados
         </span>
         <span class="user-list__rows-field">
           <span aria-hidden="true">Mostrar:</span>
@@ -209,8 +217,8 @@
     </ng-template>
   </p-table>
 
-  <!-- Menú "más acciones": una instancia para todas las filas (abrirMenu fija la cuenta) -->
-  <p-menu #menuAcciones [model]="menuItems" [popup]="true" appendTo="body" [baseZIndex]="2000">
+  <!-- Menú "más acciones": una instancia para todas las filas (abrirMenu fija el usuario) -->
+  <p-menu #menuAcciones [model]="menuItems()" [popup]="true" appendTo="body" [baseZIndex]="2000">
     <ng-template #item let-item>
       <a
         class="p-menu-item-link user-list__menu-link"

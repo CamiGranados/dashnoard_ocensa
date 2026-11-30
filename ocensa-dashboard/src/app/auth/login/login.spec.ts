@@ -36,15 +36,15 @@ describe('Login', () => {
     expect(submitButton().disabled).toBe(true);
   });
 
-  it('habilita el botón con correo de dominio autorizado y contraseña', async () => {
-    await type('#login-username', 'ana.perez@ocensa.com.co');
+  it('habilita el botón con un correo válido de cualquier dominio y contraseña', async () => {
+    await type('#login-username', 'ana.perez@otra-empresa.com');
     await type('#login-password', 'secreto');
     expect(submitButton().disabled).toBe(false);
   });
 
-  it('muestra el error de dominio al salir del campo', async () => {
-    await type('#login-username', 'ana@gmail.com');
-    expect(el.querySelector('#login-username-error')?.textContent).toContain('dominio');
+  it('muestra el error de formato de correo al salir del campo', async () => {
+    await type('#login-username', 'ana@empresa');
+    expect(el.querySelector('#login-username-error')?.textContent).toContain('correo válido');
     expect(submitButton().disabled).toBe(true);
   });
 

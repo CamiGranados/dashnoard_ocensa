@@ -1,21 +1,40 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormControl } from '@angular/forms';
+import { FormControl, Validators } from '@angular/forms';
 import { Mock } from 'vitest';
 
-import { NuevoUsuario, RolPlataforma } from '../../../../core/models/cuenta-autorizada.model';
+import { UserRequest } from '../../../../core/models/user.model';
 import { RegisterUserModal } from './register-user-modal';
 import {
   OpcionSelect,
-  correoValido,
-  nombrePersona,
-  normalizarUsuario,
+  aUserRequest,
+  erroresDelServidor,
+  mensajeDeError,
   textoRequerido,
 } from './register-user-modal.config';
 
-const ROLES: OpcionSelect<RolPlataforma>[] = [
-  { value: 'ADMIN', label: 'Control Total / Admin' },
-  { value: 'SOLO_LECTURA', label: 'Solo Lectura - Dashboards' },
+const ROLES: OpcionSelect[] = [
+  { value: 1, label: 'Admin' },
+  { value: 3, label: 'Solo lectura' },
 ];
+
+const EMPRESAS: OpcionSelect[] = [
+  { value: 7, label: 'Ocensa' },
+  { value: 9, label: 'Corrosión CIC' },
+];
+
+/** 409 tal como lo devuelve `UsersController` cuando el correo ya existe. */
+function conflictoCorreo(): HttpErrorResponse {
+  return new HttpErrorResponse({
+    status: 409,
+    statusText: 'Conflict',
+    error: {
+      status: 409,
+      title: 'El correo ya está registrado.',
+      errors: { Email: ['Ya existe un usuario con este correo.'] },
+    },
+  });
+}
 
 /** Deja correr las microtareas (la promesa de `submitHook`) y vuelve a pintar. */
 async function flush(fixture: ComponentFixture<unknown>): Promise<void> {
@@ -27,7 +46,7 @@ async function flush(fixture: ComponentFixture<unknown>): Promise<void> {
 describe('RegisterUserModal', () => {
   let fixture: ComponentFixture<RegisterUserModal>;
   let host: HTMLElement;
-  let hook: Mock<(usuario: NuevoUsuario) => Promise<unknown>>;
+  let hook: Mock<(usuario: UserRequest) => Promise<unknown>>;
 
   const campo = <T extends HTMLElement>(nombre: string) =>
     host.querySelector<T>(`[id$="-${nombre}"]`)!;
@@ -35,18 +54,27 @@ describe('RegisterUserModal', () => {
     Array.from(host.querySelectorAll('.register-modal__error')).map((e) => e.textContent!.trim());
 
   function escribir(nombre: string, valor: string): void {
-    const el = campo<HTMLInputElement | HTMLSelectElement>(nombre);
+    const el = campo<HTMLInputElement>(nombre);
     el.value = valor;
-    el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input'));
+    el.dispatchEvent(new Event('input'));
     el.dispatchEvent(new Event('blur'));
+  }
+
+  function elegir(nombre: string, etiqueta: string): void {
+    const select = campo<HTMLSelectElement>(nombre);
+    select.selectedIndex = Array.from(select.options).findIndex(
+      (o) => o.textContent!.trim() === etiqueta,
+    );
+    select.dispatchEvent(new Event('change'));
+    select.dispatchEvent(new Event('blur'));
   }
 
   function llenarValido(): void {
     escribir('nombres', '  Ana   María ');
     escribir('apellidos', 'Duarte Gómez');
     escribir('correo', '  Ana.Duarte@Ocensa.com.co ');
-    escribir('empresa', 'Ocensa');
-    escribir('rol', 'ADMIN');
+    elegir('empresa', 'Ocensa');
+    elegir('rol', 'Admin');
   }
 
   async function enviar(): Promise<void> {
@@ -67,6 +95,7 @@ describe('RegisterUserModal', () => {
     host = fixture.nativeElement;
     hook = vi.fn().mockResolvedValue(undefined);
     fixture.componentRef.setInput('roles', ROLES);
+    fixture.componentRef.setInput('empresas', EMPRESAS);
     fixture.componentRef.setInput('submitHook', hook);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -88,6 +117,15 @@ describe('RegisterUserModal', () => {
     }
   });
 
+  it('"Empresa" y "Rol" son selects con las opciones recibidas', async () => {
+    await abrir();
+    const etiquetas = (nombre: string) =>
+      Array.from(campo<HTMLSelectElement>(nombre).options).map((o) => o.textContent!.trim());
+    expect(campo('empresa').tagName).toBe('SELECT');
+    expect(etiquetas('empresa')).toEqual(['Seleccione una empresa', 'Ocensa', 'Corrosión CIC']);
+    expect(etiquetas('rol')).toEqual(['Seleccione un rol', 'Admin', 'Solo lectura']);
+  });
+
   it('no muestra errores antes de tocar; al enviar vacío los muestra y no llama al hook', async () => {
     await abrir();
     expect(errores()).toEqual([]);
@@ -97,31 +135,35 @@ describe('RegisterUserModal', () => {
       'Este campo es obligatorio.',
       'Este campo es obligatorio.',
       'Este campo es obligatorio.',
-      'Este campo es obligatorio.',
+      'Seleccione una empresa.',
       'Seleccione un rol.',
     ]);
     expect(campo('nombres').getAttribute('aria-describedby')).toBe(`${campo('nombres').id}-error`);
     expect(hook).not.toHaveBeenCalled();
   });
 
-  it('valida al salir del campo', async () => {
+  it('valida formato de correo y longitud máxima al salir del campo', async () => {
     await abrir();
     escribir('correo', 'no-es-correo');
+    escribir('nombres', 'a'.repeat(101));
     fixture.detectChanges();
-    expect(errores()).toEqual(['Ingrese un correo válido (usuario@empresa.com).']);
+    expect(errores()).toEqual([
+      'Máximo 100 caracteres.',
+      'Ingrese un correo válido (usuario@empresa.com).',
+    ]);
     expect(campo('correo').getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('normaliza, envía y se cierra cuando el hook resuelve', async () => {
+  it('normaliza, envía el DTO del backend y se cierra cuando el hook resuelve', async () => {
     await abrir();
     llenarValido();
     await enviar();
     expect(hook).toHaveBeenCalledWith({
-      nombres: 'Ana María',
-      apellidos: 'Duarte Gómez',
-      correo: 'ana.duarte@ocensa.com.co',
-      empresa: 'Ocensa',
-      rol: 'ADMIN',
+      firstName: 'Ana María',
+      lastName: 'Duarte Gómez',
+      email: 'ana.duarte@ocensa.com.co',
+      companyId: 7,
+      roleId: 1,
     });
 
     await flush(fixture);
@@ -147,16 +189,32 @@ describe('RegisterUserModal', () => {
     expect(fixture.componentInstance.visible()).toBe(true);
   });
 
-  it('si el hook rechaza, muestra el error general y sigue abierto', async () => {
-    hook.mockRejectedValue(new Error('El correo ya está registrado.'));
+  it('un 409 de correo duplicado se muestra debajo de "Correo" y se limpia al editarlo', async () => {
+    hook.mockRejectedValue(conflictoCorreo());
     await abrir();
     llenarValido();
     await enviar();
     await flush(fixture);
 
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-      'El correo ya está registrado.',
-    );
+    expect(errores()).toEqual(['Ya existe un usuario con este correo.']);
+    expect(campo('correo').getAttribute('aria-invalid')).toBe('true');
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(fixture.componentInstance.visible()).toBe(true);
+    expect(campo<HTMLInputElement>('nombres').disabled).toBe(false);
+
+    escribir('correo', 'otra@ocensa.com.co');
+    fixture.detectChanges();
+    expect(errores()).toEqual([]);
+  });
+
+  it('si el hook rechaza sin errores de campo, muestra el error general y sigue abierto', async () => {
+    hook.mockRejectedValue(new Error('Servicio no disponible.'));
+    await abrir();
+    llenarValido();
+    await enviar();
+    await flush(fixture);
+
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('Servicio no disponible.');
     expect(fixture.componentInstance.visible()).toBe(true);
     expect(campo<HTMLInputElement>('nombres').disabled).toBe(false);
   });
@@ -168,51 +226,49 @@ describe('RegisterUserModal', () => {
     );
     expect(fixture.componentInstance.visible()).toBe(false);
   });
-
-  it('con catálogo de empresas, "Empresa" es un select', async () => {
-    fixture.componentRef.setInput('empresas', ['Ocensa', 'Corrosión CIC']);
-    await abrir();
-    expect(campo('empresa').tagName).toBe('SELECT');
-  });
 });
 
-describe('validadores del registro', () => {
-  const errores = (valor: string, ...validadores: typeof textoRequerido[]) =>
-    new FormControl(valor, validadores).errors;
-
+describe('reglas del registro', () => {
   it('textoRequerido trata los espacios como vacío', () => {
-    expect(errores('   ', textoRequerido)).toEqual({ required: true });
-    expect(errores('Ana', textoRequerido)).toBeNull();
+    expect(new FormControl('   ', textoRequerido).errors).toEqual({ required: true });
+    expect(new FormControl('Ana', textoRequerido).errors).toBeNull();
   });
 
-  it('nombrePersona: 2–60 caracteres, sólo letras (con tildes) y espacios', () => {
-    expect(errores('Ñuñez Pérez', nombrePersona)).toBeNull();
-    expect(errores('A', nombrePersona)).toEqual({ longitud: { min: 2, max: 60 } });
-    expect(errores('a'.repeat(61), nombrePersona)).toEqual({ longitud: { min: 2, max: 60 } });
-    expect(errores('Ana3', nombrePersona)).toEqual({ soloLetras: true });
+  it('mensajeDeError prioriza el mensaje del servidor', () => {
+    expect(mensajeDeError('correo', { servidor: 'Ya existe.' })).toBe('Ya existe.');
+    expect(mensajeDeError('rol', { required: true })).toBe('Seleccione un rol.');
+    const largo = new FormControl('a'.repeat(151), Validators.maxLength(150)).errors!;
+    expect(mensajeDeError('correo', largo)).toBe('Máximo 150 caracteres.');
   });
 
-  it('correoValido', () => {
-    expect(errores('ana@ocensa.com.co', correoValido)).toBeNull();
-    expect(errores('ana@ocensa', correoValido)).toEqual({ correo: true });
-    expect(errores('', correoValido)).toBeNull();
-  });
-
-  it('normalizarUsuario recorta y pone el correo en minúsculas', () => {
+  it('aUserRequest recorta, colapsa espacios y pone el correo en minúsculas', () => {
     expect(
-      normalizarUsuario({
+      aUserRequest({
         nombres: ' Ana ',
         apellidos: 'Duarte  Gómez',
         correo: ' ANA@X.CO ',
-        empresa: ' Ocensa ',
-        rol: 'OPERADOR',
+        empresa: 7,
+        rol: 2,
       }),
     ).toEqual({
-      nombres: 'Ana',
-      apellidos: 'Duarte Gómez',
-      correo: 'ana@x.co',
-      empresa: 'Ocensa',
-      rol: 'OPERADOR',
+      firstName: 'Ana',
+      lastName: 'Duarte Gómez',
+      email: 'ana@x.co',
+      companyId: 7,
+      roleId: 2,
     });
+  });
+
+  it('erroresDelServidor mapea las propiedades del DTO C# a los campos del formulario', () => {
+    expect(erroresDelServidor(conflictoCorreo())).toEqual({
+      correo: 'Ya existe un usuario con este correo.',
+    });
+    const validacion = new HttpErrorResponse({
+      status: 400,
+      error: { errors: { FirstName: ['Obligatorio.'], CompanyId: ['No existe.'], Otro: ['x'] } },
+    });
+    expect(erroresDelServidor(validacion)).toEqual({ nombres: 'Obligatorio.', empresa: 'No existe.' });
+    expect(erroresDelServidor(new HttpErrorResponse({ status: 500 }))).toEqual({});
+    expect(erroresDelServidor(new Error('x'))).toEqual({});
   });
 });

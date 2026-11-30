@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { correoValido } from '../../shared/validators/correo.validator';
 import { ProcessFlow } from './components/process-flow/process-flow';
-import { CORPORATE_EMAIL_DOMAINS, corporateEmailValidator } from './corporate-email.validator';
 
 interface TerminalOption {
   readonly value: string;
@@ -46,14 +46,14 @@ export class Login {
   private pendingSubmit?: ReturnType<typeof setTimeout>;
 
   protected readonly terminals = TERMINALS;
-  protected readonly allowedDomains = CORPORATE_EMAIL_DOMAINS;
 
   protected readonly showPassword = signal(false);
   protected readonly loading = signal(false);
 
   protected readonly form = this.fb.group({
     terminal: [TERMINALS[0].value, Validators.required],
-    username: ['', [Validators.required, corporateEmailValidator()]],
+    // Cualquier dominio: hay usuarios de varias empresas. Mismo formato que el alta de usuarios.
+    username: ['', [Validators.required, correoValido]],
     password: ['', Validators.required],
     rememberTerminal: [false],
   });
