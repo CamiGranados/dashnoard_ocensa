@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 
+import { SessionService } from '../../core/services/session.service';
 import { Login } from './login';
 
 describe('Login', () => {
@@ -18,6 +20,7 @@ describe('Login', () => {
   }
 
   beforeEach(async () => {
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [Login],
     }).compileComponents();
@@ -46,6 +49,26 @@ describe('Login', () => {
     await type('#login-username', 'ana@empresa');
     expect(el.querySelector('#login-username-error')?.textContent).toContain('correo válido');
     expect(submitButton().disabled).toBe(true);
+  });
+
+  it('al ingresar guarda la sesión y lleva al home (Vista Ejecutiva)', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await type('#login-username', 'ana.perez@empresa.com');
+    await type('#login-password', 'secreto');
+
+    vi.useFakeTimers();
+    try {
+      submitButton().click();
+      fixture.detectChanges();
+      expect(submitButton().textContent).toContain('Validando credenciales');
+      expect(navigate).not.toHaveBeenCalled();
+
+      vi.runAllTimers();
+      expect(TestBed.inject(SessionService).correo()).toBe('ana.perez@empresa.com');
+      expect(navigate).toHaveBeenCalledWith('/overview');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('alterna la visibilidad de la contraseña', async () => {

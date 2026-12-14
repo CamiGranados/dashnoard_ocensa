@@ -1,6 +1,9 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
+  // Página por defecto: entrar a la raíz de la app lleva al login. `pathMatch: 'full'` para que
+  // solo capture la URL vacía y no, por prefijo, todas las rutas del Shell de abajo.
+  { path: '', pathMatch: 'full', redirectTo: 'login' },
   // Fuera del Shell: el login no lleva sidebar ni cabecera del dashboard.
   {
     path: 'login',
@@ -30,8 +33,9 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/dashboard/dashboard-shell/dashboard-shell').then(m => m.DashboardShell),
         children: [
+          // Home: a donde lleva el login al ingresar. Ya no vive en '' (esa URL es del login).
           {
-            path: '',
+            path: 'overview',
             loadComponent: () =>
               import('./features/dashboard/overview/overview').then(m => m.Overview),
           },

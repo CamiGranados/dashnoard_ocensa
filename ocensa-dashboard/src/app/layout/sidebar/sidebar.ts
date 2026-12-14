@@ -32,7 +32,7 @@ export class Sidebar {
   readonly primaryItem: NavItem = {
     label: 'Vista Ejecutiva',
     icon: 'pi pi-th-large',
-    route: '/',
+    route: '/overview',
   };
 
   readonly sections: NavSection[] = [

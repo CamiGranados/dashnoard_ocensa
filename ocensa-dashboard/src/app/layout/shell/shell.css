@@ -119,3 +119,8 @@
 .shell__status {
   margin-inline-start: var(--app-sidebar-width);
 }
+
+.shell__topbar {
+  display: block;
+  margin-inline-start: var(--app-sidebar-width);
+}

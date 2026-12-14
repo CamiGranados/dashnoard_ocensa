@@ -1,0 +1,36 @@
+<header class="topbar">
+  <div class="topbar__user">
+    @if (usuario(); as correo) {
+      <span class="topbar__badge">
+        <span class="topbar__dot" aria-hidden="true"></span>
+        {{ correo }}
+      </span>
+    }
+    <img class="topbar__user-icon" src="images/user.png" alt="" />
+  </div>
+
+  <div class="topbar__actions">
+    <p-button
+      icon="pi pi-cog"
+      [rounded]="true"
+      [text]="true"
+      ariaLabel="Configuración"
+      pTooltip="Configuración"
+      tooltipPosition="bottom"
+      (onClick)="openSettings($event)"
+    />
+    <p-popover #settingsPopover styleClass="settings-popover">
+      <p-panelmenu [model]="configMenuItems" [multiple]="false" styleClass="settings-panelmenu" />
+    </p-popover>
+
+    <p-button
+      icon="pi pi-sign-out"
+      [rounded]="true"
+      [text]="true"
+      ariaLabel="Cerrar sesión"
+      pTooltip="Cerrar sesión"
+      tooltipPosition="bottom"
+      (onClick)="logout()"
+    />
+  </div>
+</header>

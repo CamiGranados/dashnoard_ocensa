@@ -288,7 +288,7 @@ export class DataUpload {
   }
 
   cancel(): void {
-    this.router.navigate(['/']);
+    this.router.navigate(['/overview']);
   }
 
   async proceed(): Promise<void> {
@@ -299,7 +299,7 @@ export class DataUpload {
           const resultado = data
           console.log(resultado)
           this.resources.forEach((resource) => resource.reload());
-          this.router.navigate(['/']);
+          this.router.navigate(['/overview']);
         },
         error: (err) => {
           console.log(err)

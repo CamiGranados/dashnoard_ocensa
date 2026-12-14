@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
+import { SessionService } from '../../core/services/session.service';
 import { correoValido } from '../../shared/validators/correo.validator';
 import { ProcessFlow } from './components/process-flow/process-flow';
 
@@ -34,6 +36,9 @@ const TERMINALS: readonly TerminalOption[] = [
 /** Latencia simulada del envío mientras no exista el servicio de autenticación. */
 const FAKE_SUBMIT_MS = 1200;
 
+/** Pantalla a la que entra el usuario tras iniciar sesión (Vista Ejecutiva). */
+const HOME_URL = '/overview';
+
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +48,8 @@ const FAKE_SUBMIT_MS = 1200;
 })
 export class Login {
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly router = inject(Router);
+  private readonly session = inject(SessionService);
   private pendingSubmit?: ReturnType<typeof setTimeout>;
 
   protected readonly terminals = TERMINALS;
@@ -77,8 +84,14 @@ export class Login {
     const payload: LoginPayload = { ...raw, username: raw.username.trim() };
 
     this.loading.set(true);
-    // TODO(auth): sustituir por la llamada al servicio de autenticación cuando exista.
+    // TODO(auth): el backend aún no tiene endpoint de login, así que NO se validan las
+    // credenciales: cualquier correo/contraseña con formato válido entra. Cuando exista, llamar
+    // al servicio de autenticación y navegar al home solo si responde OK.
     console.log('[login] payload', { ...payload, password: '••••••' });
-    this.pendingSubmit = setTimeout(() => this.loading.set(false), FAKE_SUBMIT_MS);
+    this.pendingSubmit = setTimeout(() => {
+      this.session.iniciar(payload.username);
+      // Si la navegación sale bien el componente se destruye; si no, se reactiva el botón.
+      void this.router.navigateByUrl(HOME_URL).finally(() => this.loading.set(false));
+    }, FAKE_SUBMIT_MS);
   }
 }

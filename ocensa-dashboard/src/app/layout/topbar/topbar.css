@@ -1,0 +1,70 @@
+/* Barra superior: mismo diseño que el header del proyecto de cupones (sin notificaciones).
+   Colores en styles.css; el popover del engranaje va en <body>, sus estilos también allí. */
+
+.topbar {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 28px;
+  background: var(--color-white);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* --- Usuario conectado (lado izquierdo) --- */
+.topbar__user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topbar__badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px;
+  border-radius: 20px;
+  background: var(--color-accent-sub);
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.topbar__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-teal-action);
+}
+
+.topbar__user-icon {
+  display: block;
+  height: 24px;
+  width: auto;
+  object-fit: contain;
+  filter: var(--topbar-user-icon-shadow);
+}
+
+/* --- Acciones (lado derecho) --- */
+.topbar__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* !important: el botón "text" de PrimeNG fija su propio color y fondo */
+.topbar__actions ::ng-deep .p-button {
+  color: var(--color-accent) !important;
+  filter: var(--topbar-action-shadow);
+}
+
+/* PrimeNG fija .pi en 1rem: el tamaño va en el ícono, no en el botón */
+.topbar__actions ::ng-deep .p-button .p-button-icon {
+  font-size: 20px;
+}
+
+.topbar__actions ::ng-deep .p-button:hover {
+  background-color: var(--color-gray-light) !important;
+  color: var(--color-yellow) !important;
+}
