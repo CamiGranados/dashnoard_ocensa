@@ -29,6 +29,11 @@ export const routes: Routes = [
         loadComponent: () => import('./auth/user-list/user-list').then(m => m.UserList),
       },
       {
+        path: 'operational-limits',
+        loadComponent: () =>
+          import('./features/operational-limits/operational-limits').then(m => m.OperationalLimits),
+      },
+      {
         path: '',
         loadComponent: () =>
           import('./features/dashboard/dashboard-shell/dashboard-shell').then(m => m.DashboardShell),

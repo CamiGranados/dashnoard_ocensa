@@ -1,0 +1,105 @@
+<p-toast />
+
+<div class="header">
+  <div class="header-left">
+    <h1 class="dashboard-title">Límites Operacionales</h1>
+    <span class="header-subtitle">Rango aceptable de las variables fisicoquímicas</span>
+  </div>
+  <div class="header-right">
+    <button
+      pButton
+      type="button"
+      label="Agregar variable"
+      icon="pi pi-plus"
+      class="p-button-outlined p-button-secondary user-list__add-btn"
+      (click)="modal.set({ limite: null })"
+    ></button>
+  </div>
+</div>
+
+@if (modal(); as abierto) {
+  <app-limit-modal [limite]="abierto.limite" [submitHook]="guardar" (closed)="modal.set(null)" />
+}
+
+<section class="panel user-list" aria-label="Límites operacionales">
+  <app-card-header class="user-list__header" icon="pi pi-sliders-h" title="Límites por Variable">
+    <span badge class="user-list__count">{{ filas().length }} Registros</span>
+  </app-card-header>
+
+  <p-table
+    class="user-list__table user-list__table--compact"
+    [value]="filas()"
+    [paginator]="true"
+    [alwaysShowPaginator]="true"
+    [rows]="filasPorPagina"
+    [showFirstLastIcon]="false"
+    [pageLinks]="5"
+    [scrollable]="true"
+    [tableStyle]="{ 'min-width': '44rem' }"
+  >
+    <ng-template #header>
+      <tr class="user-list__head-row">
+        <th scope="col">Variable</th>
+        <th scope="col">Límite mínimo</th>
+        <th scope="col">Límite máximo</th>
+        <th scope="col">Última actualización</th>
+        <th scope="col" class="user-list__col-actions">Acciones</th>
+      </tr>
+    </ng-template>
+
+    <ng-template #body let-limite>
+      <tr class="user-list__row">
+        <td>
+          <span class="user-list__name">{{ limite.variableName }}</span>
+        </td>
+        <td>{{ (limite.minValue | number: '1.0-4') ?? '—' }}</td>
+        <td>{{ (limite.maxValue | number: '1.0-4') ?? '—' }}</td>
+        <td>
+          <span class="user-list__strong">{{ limite.dateRegistered | fechaRelativa }}</span>
+        </td>
+        <td class="user-list__col-actions">
+          <div class="user-list__actions">
+            <p-button
+              class="user-list__action"
+              icon="pi pi-pencil"
+              [text]="true"
+              [rounded]="true"
+              [ariaLabel]="'Editar límites de ' + limite.variableName"
+              pTooltip="Editar"
+              tooltipPosition="top"
+              (onClick)="modal.set({ limite })"
+            />
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template #emptymessage>
+      <tr>
+        <td colspan="5" class="user-list__empty">
+          @if (limites.error()) {
+            No se pudieron cargar los límites. Intente de nuevo en unos minutos.
+          } @else if (limites.isLoading()) {
+            Cargando límites…
+          } @else {
+            No hay límites registrados.
+          }
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template #paginatorleft let-pagina>
+      @let total = filas().length;
+      @let primero = pagina?.first ?? 0;
+      <div class="user-list__footer-start">
+        <span>
+          Mostrando
+          <strong
+            >{{ total ? primero + 1 : 0 }}-{{ Math.min(primero + filasPorPagina, total) }}</strong
+          >
+          de <strong>{{ total }}</strong> variables
+        </span>
+      </div>
+    </ng-template>
+  </p-table>
+</section>

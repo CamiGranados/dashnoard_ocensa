@@ -1,5 +1,5 @@
 /* Barra superior: mismo diseño que el header del proyecto de cupones (sin notificaciones).
-   Colores en styles.css; el popover del engranaje va en <body>, sus estilos también allí. */
+   Colores en styles.css; el panel del select del engranaje va en <body>, sus estilos también allí. */
 
 .topbar {
   height: 56px;
@@ -11,60 +11,104 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-/* --- Usuario conectado (lado izquierdo) --- */
+/* --- Usuario conectado (lado izquierdo): píldora con iniciales, correo y rol --- */
 .topbar__user {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 4px 14px 4px 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-accent-light);
+}
+
+.topbar__avatar {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-navy);
+  color: var(--color-white);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.topbar__identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.topbar__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.topbar__role {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* --- Acciones (lado derecho): botones cuadrados con borde --- */
+.topbar__actions {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.topbar__badge {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 14px;
-  border-radius: 20px;
-  background: var(--color-accent-sub);
-  color: var(--color-accent);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.topbar__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-teal-action);
-}
-
-.topbar__user-icon {
-  display: block;
-  height: 24px;
-  width: auto;
-  object-fit: contain;
-  filter: var(--topbar-user-icon-shadow);
-}
-
-/* --- Acciones (lado derecho) --- */
-.topbar__actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-/* !important: el botón "text" de PrimeNG fija su propio color y fondo */
+/* !important: PrimeNG fija color, fondo y borde propios en el botón "text" y en el select */
+.topbar__settings,
 .topbar__actions ::ng-deep .p-button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 10px;
+  background: var(--color-white) !important;
   color: var(--color-accent) !important;
-  filter: var(--topbar-action-shadow);
 }
 
 /* PrimeNG fija .pi en 1rem: el tamaño va en el ícono, no en el botón */
+.topbar__settings ::ng-deep .p-select-dropdown-icon,
 .topbar__actions ::ng-deep .p-button .p-button-icon {
-  font-size: 20px;
+  font-size: 15px;
 }
 
+.topbar__settings:hover,
+.topbar__settings.p-select-open,
+.topbar__settings:has(:focus-visible),
 .topbar__actions ::ng-deep .p-button:hover {
-  background-color: var(--color-gray-light) !important;
-  color: var(--color-yellow) !important;
+  border-color: var(--color-primary-muted) !important;
+  background: var(--color-accent-sub) !important;
+}
+
+/* El select se ve como un botón: sólo el engranaje. El texto de la opción elegida no se muestra,
+   pero sigue ahí, transparente y encima, porque es el que recibe el foco, el teclado y el tooltip. */
+.topbar__settings {
+  position: relative;
+  /* Sin el halo verde de foco de PrimeNG: el foco de teclado ya se marca con borde y fondo */
+  box-shadow: none !important;
+}
+
+.topbar__settings ::ng-deep .p-select-label {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  padding: 0;
+  opacity: 0;
+}
+
+.topbar__settings ::ng-deep .p-select-dropdown {
+  width: 100%;
+  color: inherit;
 }

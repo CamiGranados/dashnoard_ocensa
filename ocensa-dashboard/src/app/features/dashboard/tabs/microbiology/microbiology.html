@@ -17,7 +17,7 @@
 
         <div class="micro-bache-scroll">
           @for (chart of bacheCharts(); track $index; let first = $first) {
-            <div class="micro-bache-col">
+            <div class="micro-bache-col" [style.--bache-samples]="chart.column.samples.length">
               <div class="micro-bache-title">
                 <span class="micro-bache-title-label">ÚLTIMO BACHE</span>
                 <span class="micro-bache-title-date">{{ chart.column.ultimoBacheLabel }}</span>

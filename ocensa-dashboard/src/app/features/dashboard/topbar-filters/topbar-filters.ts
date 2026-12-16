@@ -16,6 +16,7 @@ import { ChangeDetectorRef } from '@angular/core';
 import { forkJoin, Subject } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import { MultiSelect } from 'primeng/multiselect';
+import { ALL_MONTHS, normalizeMonthSelection, toMonthsFilter } from './month-selection';
 
 interface FilterOption {
   label: string;
@@ -56,7 +57,7 @@ export class TopbarFilters implements OnInit, OnDestroy {
   selectedYears: number[] = [];
 
   monthOptions = [
-    { label: 'Todos', value: null },
+    { label: 'Todos', value: ALL_MONTHS },
     { label: 'Enero', value: 1 },
     { label: 'Febrero', value: 2 },
     { label: 'Marzo', value: 3 },
@@ -71,7 +72,7 @@ export class TopbarFilters implements OnInit, OnDestroy {
     { label: 'Diciembre', value: 12 },
   ];
 
-  selectedMonth: number | null = null;
+  selectedMonths: number[] = [ALL_MONTHS];
   private filtrosChanged$ = new Subject<void>();
 
   constructor(private messageService: MessageService, private filesStore: FilesStore, private router: Router, private FiltersService:FiltersService, private cdr: ChangeDetectorRef, private filtersState: FiltersStateService) {}
@@ -109,7 +110,7 @@ export class TopbarFilters implements OnInit, OnDestroy {
         this.filtersState.setFilters({
           tank: this.tank,
           years: this.selectedYears,
-          months: this.selectedMonth ? [this.selectedMonth] : [],
+          months: toMonthsFilter(this.selectedMonths),
           company: this.escala,
         });
 
@@ -122,7 +123,7 @@ export class TopbarFilters implements OnInit, OnDestroy {
       this.filtersState.setFilters({
         tank: this.tank,
         years: this.selectedYears,
-        months: this.selectedMonth ? [this.selectedMonth] : [],
+        months: toMonthsFilter(this.selectedMonths),
         company: this.escala,
       });
     });
@@ -151,6 +152,11 @@ export class TopbarFilters implements OnInit, OnDestroy {
         detail: `Solo se permiten ${this.max_files} archivos. Los archivos adicionales fueron descartados.`
       });
     }
+  }
+
+  onMonthsChange(selection: number[]): void {
+    this.selectedMonths = normalizeMonthSelection(this.selectedMonths, selection);
+    this.onFiltersChange();
   }
 
   onYearsChange(): void {

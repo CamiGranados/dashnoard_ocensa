@@ -36,12 +36,3 @@ export const FILAS_POR_PAGINA = [10, 25, 50] as const;
 
 /** Espera tras la última tecla antes de buscar en el servidor. */
 export const DEBOUNCE_BUSQUEDA_MS = 300;
-
-/** "Fernando Duarte" → "FD"; "Sofía" → "S". */
-export function inicialesDe(nombre: string): string {
-  const partes = nombre.trim().split(/\s+/).filter(Boolean);
-  if (partes.length === 0) return '';
-  const primera = partes[0][0];
-  const ultima = partes.length > 1 ? partes[partes.length - 1][0] : '';
-  return (primera + ultima).toUpperCase();
-}

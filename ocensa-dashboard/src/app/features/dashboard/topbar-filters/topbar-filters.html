@@ -32,14 +32,17 @@
 
       <div class="topbar-filters__field">
         <label class="topbar-filters__label" for="tf-month">Mes</label>
-        <p-select
+        <p-multiSelect
           inputId="tf-month"
           [options]="monthOptions"
-          [(ngModel)]="selectedMonth"
+          [ngModel]="selectedMonths"
+          (ngModelChange)="onMonthsChange($event)"
           optionLabel="label"
           optionValue="value"
+          [showHeader]="false"
+          selectedItemsLabel="{0} meses"
+          scrollHeight="320px"
           class="topbar-filters__select"
-          (onChange)="onFiltersChange()"
         />
       </div>
 

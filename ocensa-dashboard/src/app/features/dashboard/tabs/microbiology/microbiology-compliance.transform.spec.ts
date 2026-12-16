@@ -13,6 +13,7 @@ function point(
     timestamp: date.getTime(),
     date,
     category: 'Seguimiento',
+    samplingPoint: '',
     thpsPercent: null,
     bsrPlanct: null,
     bpaPlanct: null,
@@ -56,6 +57,35 @@ describe('buildComplianceGrid', () => {
     const bpa = grid.rows.find((r) => r.key === 'bpaPlanct')!;
     expect(bpa.cells[1].status).toBe('none'); // julio sin muestreo
     expect(bpa.cells[1].label).toBe('·');
+  });
+
+  it('con filtro de meses sólo pinta esas columnas (los no pedidos no son "sin muestreo")', () => {
+    const points = [
+      point('2025-01-10', { bsrPlanct: 1 }),
+      point('2025-06-10', { bsrPlanct: 1 }),
+      point('2026-01-10', { bsrPlanct: 1 }),
+    ];
+
+    const grid = buildComplianceGrid(points, [], NOW, { years: null, months: [1, 6] });
+
+    expect(grid.months.map((m) => m.label)).toEqual(['ene/25', 'jun/25', 'ene/26', 'jun/26']);
+    expect(grid.rows[0].cells.map((c) => c.label)).toEqual(['1/1', '1/1', '1/1', '·']);
+  });
+
+  it('con años salteados omite los años no pedidos y conserva la cola hasta el mes en curso', () => {
+    const points = [
+      point('2022-12-26', { bsrPlanct: 1 }),
+      point('2025-12-10', { bsrPlanct: 1 }),
+    ];
+
+    const labels = buildComplianceGrid(points, [], NOW, {
+      years: [2025, 2022],
+      months: [],
+    }).months.map((m) => m.label);
+
+    expect(labels.slice(0, 2)).toEqual(['dic/22', 'ene/25']);
+    expect(labels.at(-1)).toBe('ago/26');
+    expect(labels).toHaveLength(1 + 12 + 8);
   });
 
   it('el mes en curso siempre queda en estado "current" aunque haya valores fuera de límite', () => {

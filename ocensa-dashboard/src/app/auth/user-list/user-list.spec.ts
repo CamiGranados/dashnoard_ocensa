@@ -11,7 +11,7 @@ import { environment } from '../../../environments/environment';
 import { PagedResult } from '../../core/models/paged-result.model';
 import { User, UserRequest } from '../../core/models/user.model';
 import { UserList } from './user-list';
-import { DEBOUNCE_BUSQUEDA_MS, inicialesDe } from './user-list.config';
+import { DEBOUNCE_BUSQUEDA_MS } from './user-list.config';
 
 const API = environment.apiUrl;
 const ROLES = [
@@ -316,14 +316,5 @@ describe('UserList con un catálogo que no carga', () => {
       }),
     );
     http.verify();
-  });
-});
-
-describe('inicialesDe', () => {
-  it('toma la primera letra del primer y último nombre', () => {
-    expect(inicialesDe('Fernando Duarte')).toBe('FD');
-    expect(inicialesDe('Sofía Alarcón')).toBe('SA');
-    expect(inicialesDe('  Óscar  ')).toBe('Ó');
-    expect(inicialesDe('')).toBe('');
   });
 });

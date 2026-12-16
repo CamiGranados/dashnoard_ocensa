@@ -14,6 +14,7 @@ export interface TimelinePoint {
   timestamp: number;
   date: Date;
   category: SamplingCategory;
+  samplingPoint: string; // 'DO' | 'DC' | '' (sin registrar)
   thpsPercent: number | null;
   bsrPlanct: number | null;
   bpaPlanct: number | null;
@@ -74,6 +75,10 @@ export function toLog10(v: number | null | undefined): number | null {
   return v > 0 ? Math.log10(v) : 0;
 }
 
+function samplingPointOf(record: MicroRecordDto): string {
+  return (record.samplingPoint ?? '').trim();
+}
+
 function sameValues(a: MicroRecordDto, b: MicroRecordDto): boolean {
   return VALUE_KEYS.every((key) => a[key] === b[key]);
 }
@@ -83,6 +88,7 @@ function toPoint(record: MicroRecordDto, category: SamplingCategory, date: Date)
     timestamp: date.getTime(),
     date,
     category,
+    samplingPoint: samplingPointOf(record),
     thpsPercent: record.thpsPercent,
     bsrPlanct: record.bsrPlanct,
     bpaPlanct: record.bpaPlanct,
@@ -100,8 +106,9 @@ interface GroupEntry {
 
 /**
  * Filtra a solo Prebache/Postbache/Seguimiento, parsea la fecha, deduplica (fecha + categoría +
- * misma tupla de valores -> 1 registro) y ordena ascendente por fecha. Si dentro del mismo grupo
- * hay valores distintos, no se colapsan: se conservan todos y se deja un warning.
+ * punto de muestreo + misma tupla de valores -> 1 registro) y ordena ascendente por fecha. DO y DC
+ * del mismo día son dos muestras aunque sus valores coincidan: no se colapsan. Si dentro del mismo
+ * grupo hay valores distintos, tampoco: se conservan todos y se deja un warning.
  */
 export function buildTimelinePoints(records: MicroRecordDto[]): TimelinePoint[] {
   const groups = new Map<string, GroupEntry[]>();
@@ -117,7 +124,7 @@ export function buildTimelinePoints(records: MicroRecordDto[]): TimelinePoint[] 
       return;
     }
 
-    const key = `${date.getTime()}|${category}`;
+    const key = `${date.getTime()}|${category}|${samplingPointOf(record)}`;
     const entries = groups.get(key) ?? [];
     entries.push({ record, category, date, order });
     groups.set(key, entries);
@@ -134,7 +141,7 @@ export function buildTimelinePoints(records: MicroRecordDto[]): TimelinePoint[] 
       points.push(toPoint(chosen.record, chosen.category, chosen.date));
     } else {
       console.warn(
-        `[microbiology-timeline] valores distintos para la misma fecha/categoría (${first.date.toDateString()} / ${first.category}); se conservan todos los registros sin deduplicar`,
+        `[microbiology-timeline] valores distintos para la misma fecha/categoría/punto (${first.date.toDateString()} / ${first.category}); se conservan todos los registros sin deduplicar`,
       );
       entries.forEach((e) => points.push(toPoint(e.record, e.category, e.date)));
     }

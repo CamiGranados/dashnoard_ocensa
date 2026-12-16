@@ -82,6 +82,13 @@
     <div class="pq-mini-section">
       <h2 class="pq-mini-heading">Variables Fisicoquímicas Medidas</h2>
 
+      @if (limits.error()) {
+        <p class="pq-limits-error" role="alert">
+          No se pudieron cargar los límites operacionales: las gráficas se muestran sin rango ni
+          alertas.
+        </p>
+      }
+
       @if (sortedRecords().length > 1) {
         <div class="pq-window">
           <div class="pq-window-info">

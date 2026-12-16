@@ -299,7 +299,8 @@ app-chart-legend {
   display: flex;
   flex-direction: column;
   flex: 1 0 190px;
-  min-width: 190px;
+  /* Crece con los puntos (DO y DC de un mismo día van juntos) para que sus etiquetas no se pisen. */
+  min-width: max(190px, calc(var(--bache-samples, 1) * 56px));
   padding: 0 0.75rem;
   border-left: 1px solid var(--color-border);
 }

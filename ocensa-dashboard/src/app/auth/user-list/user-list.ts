@@ -34,6 +34,7 @@ import { RolesService } from '../../core/services/roles.service';
 import { UsersService } from '../../core/services/users.service';
 import { CardHeader } from '../../shared/components/card-header/card-header';
 import { FechaRelativaPipe } from '../../shared/pipes/fecha-relativa.pipe';
+import { inicialesDe } from '../../shared/utils/iniciales';
 import { RegisterUserModal } from './components/register-user-modal/register-user-modal';
 import { OpcionSelect } from './components/register-user-modal/register-user-modal.config';
 import {
@@ -43,7 +44,6 @@ import {
   RolEstilo,
   estadoDe,
   estiloDeRol,
-  inicialesDe,
 } from './user-list.config';
 
 /** Fila de la tabla: el usuario + lo que se pinta de él, resuelto una sola vez. */

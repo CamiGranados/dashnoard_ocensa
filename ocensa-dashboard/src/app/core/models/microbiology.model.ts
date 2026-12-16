@@ -8,6 +8,7 @@ export interface MicroRecordDto {
   bAntPlanct: number | null;
   thpsPercent: number | null;
   standardSamplingType: string;
+  samplingPoint: string; // 'DO' | 'DC'; vacío en los registros antiguos que no lo traían
 }
 
 export interface MonthlyControlDto {

@@ -1,0 +1,139 @@
+<div
+  class="register-modal__overlay"
+  (mousedown)="onOverlayMouseDown($event)"
+  (click)="onOverlayClick($event)"
+>
+  <div
+    class="register-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="limit-titulo"
+    aria-describedby="limit-subtitulo"
+    [attr.aria-busy]="guardando()"
+    pFocusTrap
+    (keydown.escape)="cerrar()"
+  >
+    <button
+      type="button"
+      class="register-modal__close"
+      aria-label="Cerrar"
+      [disabled]="guardando()"
+      (click)="cerrar()"
+    >
+      <i class="pi pi-times" aria-hidden="true"></i>
+    </button>
+
+    <header class="register-modal__header">
+      <span class="register-modal__badge" aria-hidden="true">
+        <i class="pi pi-sliders-h"></i>
+      </span>
+      <div>
+        <h2 class="register-modal__title" id="limit-titulo">
+          {{ limite() ? 'Editar Límites' : 'Agregar Variable' }}
+        </h2>
+        <p class="register-modal__subtitle" id="limit-subtitulo">
+          Defina el rango aceptable de la variable.
+        </p>
+      </div>
+    </header>
+
+    <form [formGroup]="form" novalidate (ngSubmit)="guardar()">
+      <div class="register-modal__grid">
+        <div class="register-modal__field register-modal__field--full">
+          <label class="register-modal__label" for="limit-variable">Variable</label>
+          <div class="register-modal__control">
+            <i class="register-modal__icon pi pi-tag" aria-hidden="true"></i>
+            <input
+              #primerCampo
+              class="register-modal__input"
+              [class.register-modal__input--invalid]="error('variableName')"
+              id="limit-variable"
+              type="text"
+              formControlName="variableName"
+              placeholder="Ej. Cloruros"
+              autocomplete="off"
+              [attr.aria-invalid]="!!error('variableName')"
+              aria-describedby="limit-variable-error"
+            />
+          </div>
+          @if (error('variableName'); as mensaje) {
+            <p class="register-modal__error" id="limit-variable-error">{{ mensaje }}</p>
+          }
+        </div>
+
+        <div class="register-modal__field">
+          <label class="register-modal__label" for="limit-min">Límite mínimo</label>
+          <div class="register-modal__control">
+            <i class="register-modal__icon pi pi-arrow-down" aria-hidden="true"></i>
+            <input
+              class="register-modal__input"
+              [class.register-modal__input--invalid]="error('minValue')"
+              id="limit-min"
+              type="number"
+              step="any"
+              formControlName="minValue"
+              placeholder="0"
+              [attr.aria-invalid]="!!error('minValue')"
+              aria-describedby="limit-min-error"
+            />
+          </div>
+          @if (error('minValue'); as mensaje) {
+            <p class="register-modal__error" id="limit-min-error">{{ mensaje }}</p>
+          }
+        </div>
+
+        <div class="register-modal__field">
+          <label class="register-modal__label" for="limit-max">Límite máximo</label>
+          <div class="register-modal__control">
+            <i class="register-modal__icon pi pi-arrow-up" aria-hidden="true"></i>
+            <input
+              class="register-modal__input"
+              [class.register-modal__input--invalid]="error('maxValue')"
+              id="limit-max"
+              type="number"
+              step="any"
+              formControlName="maxValue"
+              placeholder="100"
+              [attr.aria-invalid]="!!error('maxValue')"
+              aria-describedby="limit-max-error"
+            />
+          </div>
+          @if (error('maxValue'); as mensaje) {
+            <p class="register-modal__error" id="limit-max-error">{{ mensaje }}</p>
+          }
+        </div>
+      </div>
+
+      @if (errorGeneral(); as mensaje) {
+        <div class="register-modal__alert" role="alert">
+          <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+          <span>{{ mensaje }}</span>
+        </div>
+      }
+
+      <footer class="register-modal__footer">
+        <button
+          type="button"
+          class="register-modal__btn register-modal__btn--secondary"
+          [disabled]="guardando()"
+          (click)="cerrar()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          class="register-modal__btn register-modal__btn--primary"
+          [disabled]="guardando()"
+        >
+          @if (guardando()) {
+            <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+            <span>Guardando…</span>
+          } @else {
+            <i class="pi pi-check" aria-hidden="true"></i>
+            <span>Guardar</span>
+          }
+        </button>
+      </footer>
+    </form>
+  </div>
+</div>

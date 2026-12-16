@@ -21,6 +21,7 @@ import { CardHeader } from '../../../shared/components/card-header/card-header';
 import { KpiCard, KpiAccent } from '../../../shared/components/kpi-card/kpi-card';
 import { ChartFrame } from '../../../shared/charts/chart-frame/chart-frame';
 import { formatFullDate, MESES } from '../../../shared/charts/chart-dates';
+import { isRequestedMonth } from '../../../shared/utils/period-filter';
 import { chartToken, FWV_TOKEN } from '../../../shared/charts/chart-tokens';
 import { applyChartDefaults } from '../../../shared/charts/chart-defaults';
 import { createWindowState } from '../../../shared/charts/window-state';
@@ -336,8 +337,8 @@ export class Overview {
 
   // ----------------------------- Gráfica 3: resumen de control microbiológico (grid) -----------------------------
   // Una fila por variable (BSR/BPA/BHT/BAnT) + fila "Todas las variables". Una columna por mes,
-  // desde el primer dato hasta el mes en curso. Cada celda: `totalCount` puntos, `inControlCount`
-  // en verde (dentro de 10² Bact/mL), el resto en rojo.
+  // desde el primer dato hasta el mes en curso (sólo los del filtro, si hay). Cada celda:
+  // `totalCount` puntos, `inControlCount` en verde (dentro de 10² Bact/mL), el resto en rojo.
   readonly microGrid = computed(() => {
     const micro = this.summary.value()?.microbiology;
     if (!micro) return null;
@@ -356,8 +357,13 @@ export class Overview {
     // Se extiende hasta el mes en curso, pero como máximo 3 meses vacíos de cola.
     const end = Math.min(Math.max(lastData, nowKey), lastData + 3);
 
+    const period = this.filtersState.filters();
+    // La cola vacía hasta el mes en curso se mantiene aunque su año no esté en el filtro.
+    const tailPeriod = { ...period, years: null };
     const columns: { key: number; label: string; isCurrent: boolean }[] = [];
     for (let k = sorted[0]; k <= end; k++) {
+      // Un mes fuera del filtro no se pidió: pintarlo vacío se leería como "sin muestreo".
+      if (!isRequestedMonth(k, k > lastData ? tailPeriod : period)) continue;
       columns.push({ key: k, label: this.monthLabel(k), isCurrent: k === nowKey });
     }
 

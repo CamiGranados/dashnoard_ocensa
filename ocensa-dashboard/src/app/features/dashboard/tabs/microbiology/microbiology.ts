@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ChartModule } from 'primeng/chart';
 import { MicrobiologyService } from '../../../../core/services/microbiology.service';
+import { FiltersStateService } from '../../../../core/services/filters-state.service';
 import { buildTimelinePoints } from './microbiology-timeline.transform';
 import type { TimelinePoint } from './microbiology-timeline.transform';
 import { buildBacheColumns } from './microbiology-bache.transform';
@@ -47,6 +48,7 @@ interface BacheChart {
 })
 export class Microbiology {
   private readonly microbiologyService = inject(MicrobiologyService);
+  private readonly filtersState = inject(FiltersStateService);
 
   readonly review = this.microbiologyService.review;
 
@@ -96,7 +98,9 @@ export class Microbiology {
 
   // ----------------- Gráfica superior: ciclo Pre → Post → Seg por bache -----------------
   readonly timelinePoints = computed<TimelinePoint[]>(() => buildTimelinePoints(this.records()));
-  readonly bacheColumns = computed<BacheColumn[]>(() => buildBacheColumns(this.timelinePoints()));
+  readonly bacheColumns = computed<BacheColumn[]>(() =>
+    buildBacheColumns(this.timelinePoints(), this.filtersState.filters()),
+  );
 
   readonly bacheCharts = computed<BacheChart[]>(() =>
     this.bacheColumns().map((column, index) => ({
@@ -201,7 +205,7 @@ export class Microbiology {
       tension: 0,
     };
 
-    // Cada label = [rol, fecha de toma]; Chart.js pinta las dos líneas bajo el punto.
+    // Cada label = [rol + punto de muestreo, fecha de toma]; Chart.js pinta las dos líneas bajo el punto.
     const labels = column.samples.map((s) => [s.roleLabel, s.dateLabel]);
 
     return { labels, datasets: [...datasets, thresholdDataset] };
@@ -252,7 +256,12 @@ export class Microbiology {
   // Una fila por variable, una columna por mes (primer dato → mes en curso). Cada celda muestra
   // "X/Y": Y mediciones tomadas ese mes, X de ellas en o por debajo de 10² UFC/mL.
   readonly complianceGrid = computed<ComplianceGrid>(() =>
-    buildComplianceGrid(this.timelinePoints(), this.review.value()?.monthlyControl ?? []),
+    buildComplianceGrid(
+      this.timelinePoints(),
+      this.review.value()?.monthlyControl ?? [],
+      new Date(),
+      this.filtersState.filters(),
+    ),
   );
 
   readonly complianceLegend: { label: string; status: ComplianceStatus }[] = [

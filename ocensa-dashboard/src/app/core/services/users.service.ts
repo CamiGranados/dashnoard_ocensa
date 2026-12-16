@@ -1,5 +1,5 @@
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Signal, computed, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PagedResult } from '../models/paged-result.model';
@@ -29,6 +29,24 @@ export class UsersService {
       url: this.apiUrl,
       params: toQueryParams(request()),
     }));
+  }
+
+  /**
+   * Usuario con ese correo exacto; `undefined` mientras carga, si falla o si no existe. Se apoya
+   * en `search`, que busca por "contiene", así que aquí se filtra la coincidencia exacta. Debe
+   * llamarse en un contexto de inyección, igual que `list`.
+   */
+  findByEmail(correo: () => string | null): Signal<User | undefined> {
+    const pagina = httpResource<PagedResult<User>>(() => {
+      const search = correo();
+      if (!search) return undefined;
+      return { url: this.apiUrl, params: toQueryParams({ page: 1, pageSize: 100, search }) };
+    });
+    return computed(() => {
+      const buscado = correo()?.toLowerCase();
+      if (!buscado || !pagina.hasValue()) return undefined;
+      return pagina.value().items.find((u) => u.email.toLowerCase() === buscado);
+    });
   }
 
   getById(id: number): Observable<User> {

@@ -8,6 +8,12 @@
 import { TimelinePoint } from './microbiology-timeline.transform';
 import type { MicroVariableKey } from './microbiology-bache.transform';
 import type { MonthlyControlDto } from '../../../../core/models/microbiology.model';
+import {
+  FULL_PERIOD,
+  isRequestedMonth,
+  monthOrdinal,
+} from '../../../../shared/utils/period-filter';
+import type { PeriodFilter } from '../../../../shared/utils/period-filter';
 
 // 10² UFC/mL: una muestra con recuento <= 100 está "dentro de límite" (mismo umbral que la
 // línea de control log10 = 2 de la gráfica de baches).
@@ -76,11 +82,6 @@ export interface ComplianceGrid {
   rows: ComplianceRow[];
 }
 
-// Ordinal de mes contiguo (año * 12 + mes0), para iterar el rango sin saltos y para indexar.
-function toOrdinal(date: Date): number {
-  return date.getFullYear() * 12 + date.getMonth();
-}
-
 function statusOf(taken: number, outOfLimit: number, isCurrent: boolean): ComplianceStatus {
   if (isCurrent) return 'current'; // el mes en curso siempre se marca azul, tenga o no datos
   if (taken === 0) return 'none';
@@ -92,25 +93,31 @@ function statusOf(taken: number, outOfLimit: number, isCurrent: boolean): Compli
 /**
  * Construye el grid a partir de los puntos de la serie (ya ordenados ascendente por fecha) y
  * el `monthlyControl` del backend (para el % de cumplimiento del tooltip). `now` se inyecta
- * para poder testear el resaltado de "mes en curso".
+ * para poder testear el resaltado de "mes en curso". `period` son los años y meses del filtro
+ * global: los demás no se pidieron, así que no llevan columna "sin muestreo".
  */
 export function buildComplianceGrid(
   points: TimelinePoint[],
   monthlyControl: MonthlyControlDto[] = [],
   now: Date = new Date(),
+  period: PeriodFilter = FULL_PERIOD,
 ): ComplianceGrid {
   if (!points.length) return { months: [], rows: [] };
 
-  const nowOrd = toOrdinal(now);
-  const startOrd = toOrdinal(points[0].date);
-  const lastDataOrd = toOrdinal(points[points.length - 1].date);
+  const nowOrd = monthOrdinal(now);
+  const startOrd = monthOrdinal(points[0].date);
+  const lastDataOrd = monthOrdinal(points[points.length - 1].date);
   // El rango llega hasta el mes en curso, salvo que haya muestras aún más recientes.
   const endOrd = Math.max(nowOrd, lastDataOrd);
+
+  // La cola vacía hasta el mes en curso se mantiene aunque su año no esté en el filtro.
+  const tailPeriod: PeriodFilter = { ...period, years: null };
 
   const months: ComplianceMonth[] = [];
   for (let ord = startOrd; ord <= endOrd; ord++) {
     const year = Math.floor(ord / 12);
     const month = (ord % 12) + 1;
+    if (!isRequestedMonth(ord, ord > lastDataOrd ? tailPeriod : period)) continue;
     months.push({
       year,
       month,
@@ -122,7 +129,7 @@ export function buildComplianceGrid(
   // Agrupa los puntos por mes una sola vez -> conteo O(n) por celda.
   const pointsByOrd = new Map<number, TimelinePoint[]>();
   for (const point of points) {
-    const ord = toOrdinal(point.date);
+    const ord = monthOrdinal(point.date);
     const bucket = pointsByOrd.get(ord);
     if (bucket) bucket.push(point);
     else pointsByOrd.set(ord, [point]);

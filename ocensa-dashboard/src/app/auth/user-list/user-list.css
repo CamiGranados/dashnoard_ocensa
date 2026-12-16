@@ -184,6 +184,11 @@
   transition: background-color 0.15s ease;
 }
 
+/* Filas más bajas, para tablas de una sola línea por fila (límites operacionales) */
+.user-list__table--compact .user-list__row > td {
+  padding-block: 0.3rem;
+}
+
 .user-list__row:hover > td {
   background: var(--color-surface-soft);
 }

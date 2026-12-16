@@ -6,8 +6,9 @@ import { ChartModule } from 'primeng/chart';
 import { SliderModule } from 'primeng/slider';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { PhysicochemistryService } from '../../../../core/services/physicochemistry.service';
+import { LimitsService } from '../../../../core/services/limits.service';
 import { PhysicalChemistryRecord } from '../../../../core/models/physicochemistry.model';
-import { limitLinesPlugin } from './physicochemistry-limit-line.plugin';
+import { LimitLinesOptions, limitLinesPlugin } from './physicochemistry-limit-line.plugin';
 import { MESES } from '../../../../shared/charts/chart-dates';
 import { chartToken } from '../../../../shared/charts/chart-tokens';
 import { applyChartDefaults } from '../../../../shared/charts/chart-defaults';
@@ -42,18 +43,15 @@ const SERIES_CONFIG: Record<SeriesKey, {
 
 type MiniSeriesKey = 'temperatureC' | 'h2S' | 'ph' | 'conductivity' | 'alkalinity' | 'calcium';
 
-// TODO(usuario): límites provisionales — reemplazar por los rangos reales del proceso cuando se definan.
-const MINI_SERIES_CONFIG: Record<MiniSeriesKey, {
-  label: string;
-  color: string;
-  limits: { min: number; max: number };
-}> = {
-  temperatureC: { label: 'Temperatura (°C)', color: '--chart-fq-temperatura', limits: { min: -35, max: 35 } },
-  h2S: { label: 'H2S', color: '--chart-fq-h2s', limits: { min: 0, max: 0.5 } },
-  ph: { label: 'pH', color: '--chart-fq-ph', limits: { min: 5.0, max: 7.5 } },
-  conductivity: { label: 'Conductividad', color: '--chart-fq-conductividad', limits: { min: 0, max: 5000 } },
-  alkalinity: { label: 'Alcalinidad', color: '--chart-fq-alcalinidad', limits: { min: 0, max: 500 } },
-  calcium: { label: 'Calcio', color: '--chart-fq-calcio', limits: { min: 0, max: 150 } },
+// Los límites NO van aquí: vienen de `GET /limits` (vista "Límites operacionales"), enlazados por
+// `Limit.variableKey` === clave de este objeto.
+const MINI_SERIES_CONFIG: Record<MiniSeriesKey, { label: string; color: string }> = {
+  temperatureC: { label: 'Temperatura (°C)', color: '--chart-fq-temperatura' },
+  h2S: { label: 'H2S', color: '--chart-fq-h2s' },
+  ph: { label: 'pH', color: '--chart-fq-ph' },
+  conductivity: { label: 'Conductividad', color: '--chart-fq-conductividad' },
+  alkalinity: { label: 'Alcalinidad', color: '--chart-fq-alcalinidad' },
+  calcium: { label: 'Calcio', color: '--chart-fq-calcio' },
 };
 
 interface MiniChartCard {
@@ -83,6 +81,9 @@ export class Physicochemistry {
   private readonly physicochemistryService = inject(PhysicochemistryService);
 
   readonly review = this.physicochemistryService.review;
+
+  /** Límites operacionales vigentes: se consultan cada vez que se abre la vista. */
+  protected readonly limits = inject(LimitsService).list();
 
   readonly records = computed(() => this.review.value()?.data ?? []);
   readonly totalRecords = computed(() => this.records().length);
@@ -312,12 +313,18 @@ export class Physicochemistry {
   readonly miniCharts = computed<MiniChartCard[]>(() => {
     const records = this.windowRecords();
     const labels = this.windowLabels();
+    const allLimits = this.limits.hasValue() ? this.limits.value() : [];
 
     return (Object.keys(MINI_SERIES_CONFIG) as MiniSeriesKey[]).map((key) => {
       const cfg = MINI_SERIES_CONFIG[key];
       const color = chartToken(cfg.color);
       const values = records.map((r) => r[key]);
-      const hasAlert = values.some((v) => v != null && (v < cfg.limits.min || v > cfg.limits.max));
+      const limit = allLimits.find((l) => l.variableKey === key);
+      const min = limit?.minValue ?? null;
+      const max = limit?.maxValue ?? null;
+      const hasAlert = values.some(
+        (v) => v != null && ((min !== null && v < min) || (max !== null && v > max)),
+      );
 
       return {
         key,
@@ -340,13 +347,13 @@ export class Physicochemistry {
             },
           ],
         },
-        options: this.buildMiniOptions(cfg.limits),
+        options: this.buildMiniOptions({ min, max }),
         plugins: [limitLinesPlugin],
       };
     });
   });
 
-  private buildMiniOptions(limits: { min: number; max: number }): Record<string, unknown> {
+  private buildMiniOptions(limits: LimitLinesOptions): Record<string, unknown> {
     return {
       responsive: true,
       // Cromo -> Chart.defaults. Overrides: tooltip compacto (padding/fuentes) para las mini.
