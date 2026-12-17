@@ -319,6 +319,12 @@ button.p-button-secondary{
   box-shadow: var(--shadow-lg) !important;
 }
 
+/* ------------------ Selector Barras/Línea de las gráficas: <p-selectButton size="small"> ------------------ */
+p-selectbutton {
+  --p-togglebutton-sm-padding: 0.35rem 0.65rem;
+  --p-togglebutton-sm-font-size: 0.8rem;
+}
+
 /* ------------------ Select de ajustes del topbar (su panel se monta en <body>) ------------------ */
 .settings-panel { margin-top: 4px; }
 .settings-panel .p-select-option { font-size: 13px; }

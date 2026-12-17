@@ -110,6 +110,7 @@
 }
 
 .thps-band {
+  container-type: inline-size;
   border-bottom: 1px solid var(--color-border);
   padding-bottom: 1rem;
 }
@@ -166,15 +167,15 @@
   align-items: center;
   gap: 0.5rem;
   background: var(--color-white);
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 0.6rem;
   border: 1px solid var(--color-border);
   border-radius: 8px;
   box-shadow: var(--shadow-sm);
 }
 
 .thps-checkbox {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   cursor: pointer;
   accent-color: var(--color-primary-sub);
   flex-shrink: 0;
@@ -198,11 +199,93 @@
   flex-shrink: 0;
 }
 
+/* Selector DO/DC/Ambos + límite, a la derecha. Con ancho suficiente comparten renglón con la
+   leyenda (que Chart.js pinta centrada en el canvas); si no, quedan en su propia fila. */
+.thps-band__tools {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: max-content;
+  max-width: 100%;
+  height: 32px;
+  margin: 0 0 0.25rem auto;
+}
+
+@container (min-width: 1160px) {
+  .thps-band__tools {
+    margin-bottom: -28px;
+  }
+}
+
+.thps-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.thps-segmented__option {
+  padding: 0.2rem 0.75rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.thps-segmented__option:hover {
+  color: var(--color-primary);
+}
+
+.thps-segmented__option:focus-visible {
+  outline: 2px solid var(--color-primary-sub);
+  outline-offset: 1px;
+}
+
+.thps-segmented__option[aria-pressed='true'] {
+  background: var(--color-white);
+  color: var(--color-accent-dark);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+.thps-band__limit {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.thps-band__limit::before {
+  content: '';
+  width: 14px;
+  border-top: 2px dashed var(--chart-limite-micro);
+}
+
+.thps-band__notice {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: var(--color-muted);
+}
+
 /* --- Tooltip único, sincronizado con el crosshair de las 4 bandas --- */
 .thps-crosshair-tooltip {
   position: fixed;
   z-index: 1000;
-  transform: translate(16px, -8px);
+  --shift-x: 16px;
+  --shift-y: -8px;
+  transform: translate(var(--shift-x), var(--shift-y));
+  width: max-content;
   min-width: 200px;
   max-width: 280px;
   background: var(--color-primary-mid);
@@ -212,6 +295,14 @@
   box-shadow: var(--shadow-md);
   pointer-events: none;
   font-size: 0.8rem;
+}
+
+.thps-crosshair-tooltip--left {
+  --shift-x: calc(-100% - 16px);
+}
+
+.thps-crosshair-tooltip--up {
+  --shift-y: calc(-100% + 8px);
 }
 
 .thps-crosshair-tooltip__date {
@@ -224,6 +315,17 @@
   align-items: center;
   gap: 6px;
   padding: 2px 0;
+}
+
+/* Varias muestras en la misma fecha (DO / DC): una al lado de la otra, separadas. */
+.thps-crosshair-tooltip__value + .thps-crosshair-tooltip__value {
+  padding-left: 6px;
+  border-left: 1px solid currentColor;
+}
+
+.thps-crosshair-tooltip__value small {
+  font-weight: 700;
+  opacity: 0.75;
 }
 
 .thps-crosshair-tooltip__dot {

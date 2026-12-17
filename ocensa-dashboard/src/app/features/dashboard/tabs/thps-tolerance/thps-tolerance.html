@@ -84,6 +84,7 @@
                     {{ cfg.label }}
                   </label>
                   <p-selectButton
+                    size="small"
                     [ngModel]="toggles.types()[cfg.key]"
                     [options]="chartTypeOptions"
                     optionLabel="label"
@@ -93,34 +94,64 @@
                 </div>
               }
             </div>
+            @if (band.id === 'band4') {
+              <div class="thps-band__tools">
+                <div class="thps-segmented" role="group" aria-label="Punto de muestreo">
+                  @for (option of samplingPointOptions; track option.value) {
+                    <button
+                      type="button"
+                      class="thps-segmented__option"
+                      [attr.aria-pressed]="samplingPoint() === option.value"
+                      (click)="samplingPoint.set(option.value)"
+                    >
+                      {{ option.label }}
+                    </button>
+                  }
+                </div>
+                @if (refLinesVisible()) {
+                  <span class="thps-band__limit">{{ microLimitLabel }}</span>
+                }
+              </div>
+            }
             <div class="thps-band__chart">
               <p-chart [type]="band.chartType" [data]="band.data" [options]="band.options" [plugins]="band.plugins" />
             </div>
+            @if (band.id === 'band4' && samplingPointNotice(); as notice) {
+              <p class="thps-band__notice"><i class="pi pi-info-circle"></i> {{ notice }}</p>
+            }
           }
         </div>
       }
 
-      @if (hoveredRow(); as hr) {
+      @if (hoveredDay(); as day) {
         <div
           class="thps-crosshair-tooltip"
+          [class.thps-crosshair-tooltip--left]="hoveredPixel().left"
+          [class.thps-crosshair-tooltip--up]="hoveredPixel().up"
           [style.left.px]="hoveredPixel().x"
           [style.top.px]="hoveredPixel().y"
         >
-          <div class="thps-crosshair-tooltip__date">{{ hr.timestamp | date: "d 'de' MMM 'de' y" }}</div>
+          <div class="thps-crosshair-tooltip__date">{{ day.timestamp | date: "d 'de' MMM 'de' y" }}</div>
 
-          @for (cfg of allSeries; track cfg.key) {
-            @if (hr[cfg.key] !== null) {
-              <div class="thps-crosshair-tooltip__row">
-                <span class="thps-crosshair-tooltip__dot" [style.backgroundColor]="chartToken(cfg.color)"></span>
-                {{ cfg.label }}: {{ hr[cfg.key] | number: '1.0-2' }}
-              </div>
-            }
+          @for (row of day.rows; track row.cfg.key) {
+            <div class="thps-crosshair-tooltip__row">
+              <span class="thps-crosshair-tooltip__dot" [style.backgroundColor]="chartToken(row.cfg.color)"></span>
+              {{ row.cfg.label }}:
+              @for (v of row.values; track $index) {
+                <span class="thps-crosshair-tooltip__value">
+                  {{ v.value | number: '1.0-2' }}
+                  @if (v.point) {
+                    <small>{{ v.point }}</small>
+                  }
+                </span>
+              }
+            </div>
           }
         </div>
       }
     </div>
 
-    @if (hasChartData() && sortedRows().length > window.size) {
+    @if (hasChartData() && days().length > window.size) {
       <div class="thps-window">
         <div class="thps-window-info">
           <span class="thps-window-title">Ventana visible</span>
@@ -129,7 +160,7 @@
 
         <p-slider
           [min]="0"
-          [max]="Math.max(0, sortedRows().length - window.size)"
+          [max]="Math.max(0, days().length - window.size)"
           [(ngModel)]="window.position"
           (ngModelChange)="window.move($event)"
           class="thps-slider"

@@ -390,7 +390,7 @@
                 <table class="ov-micro-table">
                   <thead>
                     <tr>
-                      <th class="ov-micro-corner">Cepa / Variable</th>
+                      <th class="ov-micro-corner">Grupo / Variable</th>
                       @for (col of g.columns; track col.key) {
                         <th class="ov-micro-month" [class.is-current]="col.isCurrent">
                           {{ col.label }}
@@ -480,7 +480,7 @@
               <!-- Footer de paginación (solo maquetado, igual que la tarjeta de condiciones) -->
               <div class="ov-annual-footer">
                 <span class="ov-annual-footer-info">
-                  Mostrando 1 a {{ g.rows.length }} de {{ g.rows.length }} cepas evaluadas ({{
+                  Mostrando 1 a {{ g.rows.length }} de {{ g.rows.length }} grupos evaluadas ({{
                     g.columns.length
                   }}
                   periodos)

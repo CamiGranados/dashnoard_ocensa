@@ -17,12 +17,30 @@ import { TableModule } from 'primeng/table';
 import { ChartModule, UIChart } from 'primeng/chart';
 import { SliderModule } from 'primeng/slider';
 import { SelectButtonModule } from 'primeng/selectbutton';
-import type { Chart } from 'chart.js';
+import type { Chart, Scale } from 'chart.js';
 import { ThpsReviewService } from '../../../../core/services/thps-review.service';
 import { ThpsReviewRecord } from '../../../../core/models/thps-review.model';
 import { ThpsChartRow, ThpsReviewMetricCard } from '../../../../core/models/thps-review.model';
 import { KpiCard } from '../../../../shared/components/kpi-card/kpi-card';
+import { COMPLIANCE_THRESHOLD } from '../microbiology/microbiology-compliance.transform';
 import { crosshairSyncPlugin, referenceLinePlugin } from './thps-band-chart.plugins';
+import {
+  dayPoints,
+  groupByDay,
+  lanePoints,
+  matchesPoint,
+  SamplingPointFilter,
+  samplingLanes,
+  ThpsDay,
+  ThpsValueKey,
+} from './thps-days';
+import {
+  MICRO_LEGEND,
+  MicroDatasetMeta,
+  pointFill,
+  pointLine,
+  UNKNOWN_POINT_LABEL,
+} from './thps-micro-band';
 import { MESES } from '../../../../shared/charts/chart-dates';
 import { chartToken, FWV_TOKEN, PLANCTONICA_TOKEN } from '../../../../shared/charts/chart-tokens';
 import { applyChartDefaults } from '../../../../shared/charts/chart-defaults';
@@ -34,7 +52,6 @@ import { ChartInteractionMode } from '../../../../shared/charts/chart-view-state
 import { buildZoomOptions, stepZoom } from '../../../../shared/charts/chart-zoom';
 import { setRefLinesHidden } from '../../../../shared/charts/chart-reference-lines';
 import {
-  buildChartFileName,
   copyPngToClipboard,
   downloadDataUrl,
   downloadText,
@@ -42,10 +59,10 @@ import {
   stackChartsToPng,
 } from '../../../../shared/charts/chart-export';
 
-
 function toChartRow(r: ThpsReviewRecord): ThpsChartRow {
   return {
     timestamp: new Date(r.date).getTime(),
+    samplingPoint: (r.samplingPoint ?? '').trim().toUpperCase(),
     dosisReal: r.realInjectedDose,
     dosisProgramada: r.scheduled_Dose,
     residualPct: r.residual_per,
@@ -59,7 +76,7 @@ function toChartRow(r: ThpsReviewRecord): ThpsChartRow {
   };
 }
 
-type ChartSeriesKey = Exclude<keyof ThpsChartRow, 'timestamp'>;
+type ChartSeriesKey = ThpsValueKey;
 
 interface BandSeriesConfig {
   key: ChartSeriesKey;
@@ -80,18 +97,52 @@ interface BandSeriesConfig {
 // TODO(usuario): título de eje Y y etiquetas de serie reales — unidades pendientes de confirmar.
 const BAND1_Y_TITLE = 'Dosis(ppm)';
 const BAND1_SERIES: BandSeriesConfig[] = [
-  { key: 'dosisReal', label: 'Dosis Real', color: '--chart-dosis-real-fill', border: '--chart-dosis-real' },
-  { key: 'dosisProgramada', label: 'Dosis Programada', color: '--chart-dosis-programada-fill', border: '--chart-dosis-programada' },
+  {
+    key: 'dosisReal',
+    label: 'Dosis Real',
+    color: '--chart-dosis-real-fill',
+    border: '--chart-dosis-real',
+  },
+  {
+    key: 'dosisProgramada',
+    label: 'Dosis Programada',
+    color: '--chart-dosis-programada-fill',
+    border: '--chart-dosis-programada',
+  },
 ];
 
 // Banda FWV: incluye Residual en un eje Y secundario (y1, %) — antes era una banda propia.
 const BAND3_Y_TITLE = 'FWV (ppm)'; // TODO
 const BAND3_Y1_TITLE = 'Residual (%)';
 const BAND3_SERIES: BandSeriesConfig[] = [
-  { key: 'fwvReportada', label: 'FWV Reportada', color: FWV_TOKEN.reportada, border: FWV_TOKEN.reportada, hollowMarker: true },
-  { key: 'fwvEstimada', label: 'FWV Estimada', color: FWV_TOKEN.estimada, border: FWV_TOKEN.estimada, dashed: true },
-  { key: 'fwvCalculada', label: 'FWV Calculada', color: FWV_TOKEN.calculada, border: FWV_TOKEN.calculada, hollowMarker: true },
-  { key: 'residualPct', label: 'Residual', color: '--chart-residual-fill', border: '--chart-residual', yAxisID: 'y1' },
+  {
+    key: 'fwvReportada',
+    label: 'FWV Reportada',
+    color: FWV_TOKEN.reportada,
+    border: FWV_TOKEN.reportada,
+    hollowMarker: true,
+  },
+  {
+    key: 'fwvEstimada',
+    label: 'FWV Estimada',
+    color: FWV_TOKEN.estimada,
+    border: FWV_TOKEN.estimada,
+    dashed: true,
+  },
+  {
+    key: 'fwvCalculada',
+    label: 'FWV Calculada',
+    color: FWV_TOKEN.calculada,
+    border: FWV_TOKEN.calculada,
+    hollowMarker: true,
+  },
+  {
+    key: 'residualPct',
+    label: 'Residual',
+    color: '--chart-residual-fill',
+    border: '--chart-residual',
+    yAxisID: 'y1',
+  },
 ];
 
 const BAND4_Y_TITLE = 'log₁₀(Bac/mL)';
@@ -109,11 +160,15 @@ function formatBandDate(timestamp: number): string {
   return `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-const ALL_SERIES: BandSeriesConfig[] = [
-  ...BAND1_SERIES,
-  ...BAND3_SERIES,
-  ...BAND4_SERIES,
+const SAMPLING_POINT_OPTIONS: { label: string; value: SamplingPointFilter }[] = [
+  { label: 'DO', value: 'DO' },
+  { label: 'DC', value: 'DC' },
+  { label: 'Ambos', value: 'ALL' },
 ];
+
+const MICRO_LIMIT_LABEL = 'Límite: 10² Bac/mL'; // = COMPLIANCE_THRESHOLD
+
+const ALL_SERIES: BandSeriesConfig[] = [...BAND1_SERIES, ...BAND3_SERIES, ...BAND4_SERIES];
 
 const DEFAULT_SERIES_TYPE: Record<ChartSeriesKey, 'line' | 'bar'> = {
   dosisReal: 'bar',
@@ -128,40 +183,25 @@ const DEFAULT_SERIES_TYPE: Record<ChartSeriesKey, 'line' | 'bar'> = {
   bsr: 'bar',
 };
 
-// Ancho FIJO de cada barra, en px (valor base, sin zoom — ver barThicknessScale). Con eje de
-// tiempo lineal e intervalos irregulares (rachas de registros muy juntos y luego huecos largos),
-// el dimensionado por porcentaje deja las barras minúsculas: Chart.js toma el menor hueco entre
-// dos fechas como referencia de todo el ancho. Por eso lo fijamos.
-const BAR_THICKNESS = 14;
-// Con barThickness fijo, Chart.js reserva un "carril" de BAR_THICKNESS por barra y lo pinta
-// completo: las barras agrupadas del mismo punto X quedan pegadas, sin hueco propio. Pintar
-// menos que el carril (maxBarThickness) dejando la barra centrada en él sí abre una separación
-// visible entre barras contiguas.
-const BAR_GAP = 2;
-const BAR_MAX_THICKNESS = BAR_THICKNESS - BAR_GAP;
+// Cada fecha ocupa el mismo ancho en el eje X y sus barras se reparten ese hueco (`skipNull` deja
+// fuera las series sin dato ese día), así que nunca se pisan; al hacer zoom se ensanchan solas.
+const DAY_FILL = 0.84; // fracción del hueco de una fecha que ocupan sus barras
+const BAR_MAX_THICKNESS = 16;
 
-// Al hacer zoom (plugin, banda FWV/microbiología/dosis) la ventana temporal visible se acorta,
-// pero el nº de puntos del dataset no cambia: sin esto las barras quedarían con su ancho base
-// aunque sobre mucho más espacio horizontal por punto tras el zoom. Raíz cuadrada = crecimiento
-// suave; techo en 2.5x para no desbordar en el zoom máximo (nivel 10). Se aplica de forma
-// imperativa sobre las instancias vivas (ver constructor) para no reinicializar el <p-chart> en
-// cada paso de zoom.
-function barThicknessScale(zoomLevel: number): number {
-  return Math.min(2.5, Math.max(1, Math.sqrt(zoomLevel)));
-}
-
-interface BarSizedDataset {
-  type?: string;
-  barThickness?: number;
-  maxBarThickness?: number;
-}
-
-function applyBarScale(chart: Chart, scale: number): void {
-  for (const ds of chart.data.datasets as BarSizedDataset[]) {
-    if (ds.type !== 'bar') continue;
-    ds.barThickness = BAR_THICKNESS * scale;
-    ds.maxBarThickness = BAR_MAX_THICKNESS * scale;
-  }
+function barLayout(seriesCount: number) {
+  return {
+    skipNull: true,
+    barPercentage: 0.92,
+    maxBarThickness: BAR_MAX_THICKNESS,
+    // Con pocas fechas el hueco es enorme: se limita el grupo para que sus barras queden juntas.
+    categoryPercentage: ({ chart }: { chart: Chart }) => {
+      const x = chart.scales['x'];
+      const dayWidth = x ? Math.abs(x.getPixelForValue(1) - x.getPixelForValue(0)) : 0;
+      return dayWidth
+        ? Math.min(DAY_FILL, (seriesCount * BAR_MAX_THICKNESS * 1.1) / dayWidth)
+        : DAY_FILL;
+    },
+  };
 }
 
 function seriesHasData(rows: ThpsChartRow[], cfg: BandSeriesConfig): boolean {
@@ -185,22 +225,28 @@ function yDomainOf(
   return { min: min === 0 ? 0 : min - pad, max: dataMax + pad };
 }
 
-function buildLinearDataset(rows: ThpsChartRow[], cfg: BandSeriesConfig, type: 'line' | 'bar') {
+function buildLinearDataset(
+  days: ThpsDay[],
+  cfg: BandSeriesConfig,
+  type: 'line' | 'bar',
+  seriesCount: number,
+) {
   // Barras: relleno claro (color) + contorno más oscuro (border) en los 4 lados.
   // Líneas: el trazo usa el color de borde (para líneas border === color).
-  const dataset = lineOrBarDataset({
-    label: cfg.label,
-    type,
-    stroke: chartToken(cfg.border),
-    fill: chartToken(cfg.color),
-    yAxisID: cfg.yAxisID ?? 'y',
-    dashed: cfg.dashed,
-    barThickness: BAR_THICKNESS,
-    maxBarThickness: BAR_MAX_THICKNESS,
-    barBorderWidth: 1.5,
-    barBorderRadius: 2,
-    data: rows.map((r) => ({ x: r.timestamp, y: r[cfg.key] })),
-  });
+  const dataset = {
+    ...lineOrBarDataset({
+      label: cfg.label,
+      type,
+      stroke: chartToken(cfg.border),
+      fill: chartToken(cfg.color),
+      yAxisID: cfg.yAxisID ?? 'y',
+      dashed: cfg.dashed,
+      barBorderWidth: 1.5,
+      barBorderRadius: 2,
+      data: dayPoints(days, cfg.key),
+    }),
+    ...barLayout(seriesCount),
+  };
   if (type !== 'line' || !cfg.hollowMarker) return dataset;
   // Marcador hueco (círculo blanco + contorno del color de la serie), sin relleno de área —
   // mismo lenguaje visual que la serie "media" de physicochemistry/overview.
@@ -215,20 +261,54 @@ function buildLinearDataset(rows: ThpsChartRow[], cfg: BandSeriesConfig, type: '
   };
 }
 
+// Banda de microbiología: un dataset por carril (DO, DC…) y bacteria, de modo que las muestras de
+// una misma fecha salen una al lado de la otra: primero las barras de DO y luego las de DC.
 // Escala log10: 0 real (bacteria no detectada) no es graficable (log(0) indefinido). Se sustituye SOLO
 // el punto y por el piso acordado (1 CFU/mL, límite de detección estándar); el valor real se conserva
-// intacto en ThpsChartRow/sortedRows para el tooltip.
-function buildLogDataset(rows: ThpsChartRow[], cfg: BandSeriesConfig, floor: number, type: 'line' | 'bar') {
-  return {
-    ...buildLinearDataset(rows, cfg, type),
-    data: rows.map((r) => {
-      const raw = r[cfg.key];
-      return { x: r.timestamp, y: raw == null ? null : raw === 0 ? floor : raw };
+// intacto en ThpsChartRow para el tooltip. `minBarLength` deja un trazo visible en esos ceros: sin
+// él, una muestra limpia se vería igual que un día sin muestra.
+function buildMicroDatasets(
+  days: ThpsDay[],
+  series: BandSeriesConfig[],
+  types: Record<ChartSeriesKey, 'line' | 'bar'>,
+  filter: SamplingPointFilter,
+  floor: number,
+) {
+  return samplingLanes(days, filter).flatMap((lane) =>
+    series.flatMap((cfg) => {
+      const points = lanePoints(days, cfg.key, lane);
+      if (!points.length) return [];
+      const type = types[cfg.key];
+      const stroke = chartToken(cfg.border);
+      const fill = chartToken(cfg.color);
+      const meta: MicroDatasetMeta = {
+        seriesLabel: cfg.label,
+        samplingPoint: lane.point,
+        legendFill: fill,
+      };
+      return [
+        {
+          ...lineOrBarDataset({
+            label: `${cfg.label} ${lane.point || UNKNOWN_POINT_LABEL}`,
+            type,
+            stroke,
+            fill: type === 'bar' ? (pointFill(lane.point, stroke, fill) as string) : stroke,
+            barBorderWidth: 1,
+            barBorderRadius: 2,
+            data: points.map(({ x, y }) => ({ x, y: y === 0 ? floor : y })),
+          }),
+          ...(type === 'line' && { borderDash: pointLine(lane.point).dash }),
+          ...barLayout(series.length),
+          minBarLength: 4,
+          ...meta,
+        },
+      ];
     }),
-  };
+  );
 }
 
-function buildXScale(domain: { min: number; max: number }, showTicks: boolean) {
+// Eje X = índice de la fecha (ver thps-days.ts): escala lineal con un tick por fecha.
+function buildXScale(domain: { min: number; max: number }, showTicks: boolean, days: ThpsDay[]) {
   return {
     type: 'linear' as const,
     min: domain.min,
@@ -237,12 +317,26 @@ function buildXScale(domain: { min: number; max: number }, showTicks: boolean) {
     // cercano. Ese "nice rounding" varía según cuántos ticks caben por banda y desalinea el
     // chartArea.right entre bandas aunque min/max y chartArea.left ya coincidan.
     bounds: 'data' as const,
+    // El margen de los extremos ya va en el dominio (±0.5); el `offset` automático de las gráficas
+    // de barras sumaría otro y descuadraría las fechas.
+    offset: false,
+    // Un tick por fecha (posiciones enteras), sea cual sea el rango que deje el zoom.
+    afterBuildTicks: (axis: Scale) => {
+      const first = Math.max(Math.ceil(axis.min), 0);
+      const last = Math.min(Math.floor(axis.max), days.length - 1);
+      axis.ticks = Array.from({ length: Math.max(last - first + 1, 0) }, (_, i) => ({
+        value: first + i,
+      }));
+    },
     // Color y tamaño de tick -> Chart.defaults (chart-defaults.ts).
     ticks: {
       display: showTicks,
       maxRotation: 0,
       autoSkip: true,
-      callback: (value: number | string) => formatBandDate(Number(value)),
+      callback: (value: number | string) => {
+        const day = days[Number(value)];
+        return day ? formatBandDate(day.timestamp) : '';
+      },
     },
     grid: { display: false },
   };
@@ -299,7 +393,7 @@ function buildSpacerYScale() {
 function buildBandOptions(
   xScale: ReturnType<typeof buildXScale>,
   yScale: ReturnType<typeof buildYScale>,
-  onHover: (timestamp: number | null, x: number, y: number) => void,
+  onHover: (dayIndex: number | null, x: number, y: number) => void,
   extraPlugins: Record<string, unknown> = {},
   y1Scale: ReturnType<typeof buildYScale> | null = null,
 ) {
@@ -340,9 +434,21 @@ interface ThpsBandDef {
 }
 
 const BAND_DEFS: ThpsBandDef[] = [
-  { id: 'band1', heading: 'Aplicación de Dosis Biocida', chartType: 'bar', series: BAND1_SERIES, log: false },
+  {
+    id: 'band1',
+    heading: 'Aplicación de Dosis Biocida',
+    chartType: 'bar',
+    series: BAND1_SERIES,
+    log: false,
+  },
   { id: 'band3', heading: 'FWV y Residual', chartType: 'line', series: BAND3_SERIES, log: false },
-  { id: 'band4', heading: 'Respuesta microbiológica', chartType: 'line', series: BAND4_SERIES, log: true },
+  {
+    id: 'band4',
+    heading: 'Datos microbiológicos',
+    chartType: 'line',
+    series: BAND4_SERIES,
+    log: true,
+  },
 ];
 
 interface ThpsBand extends ThpsBandDef {
@@ -355,7 +461,17 @@ interface ThpsBand extends ThpsBandDef {
 
 @Component({
   selector: 'app-thps-tolerance',
-  imports: [CommonModule, FormsModule, CardModule, TableModule, ChartModule, SliderModule, SelectButtonModule, KpiCard, ChartToolbar],
+  imports: [
+    CommonModule,
+    FormsModule,
+    CardModule,
+    TableModule,
+    ChartModule,
+    SliderModule,
+    SelectButtonModule,
+    KpiCard,
+    ChartToolbar,
+  ],
   templateUrl: './thps-tolerance.html',
   styleUrl: './thps-tolerance.css',
   host: {
@@ -367,8 +483,6 @@ export class ThpsTolerance {
 
   readonly review = this.thpsReviewService.review;
 
-  // Todas las series (band1 + band3 + band4) para el tooltip HTML del crosshair.
-  protected readonly allSeries = ALL_SERIES;
   protected readonly formatBandDate = formatBandDate;
 
   private readonly logZeroFloor = 1; // piso acordado: 0 real de bacterias se grafica en y=1 (log10=0)
@@ -381,9 +495,18 @@ export class ThpsTolerance {
 
   // Ventana visible y toggles de serie (tipo + visibilidad): estado compartido en shared/charts.
   // Los toggles son ÚNICOS para las 3 bandas (ALL_SERIES cubre band1 + band3 + band4).
-  protected readonly window = createWindowState(computed(() => this.sortedRows().length));
+  // Cuenta FECHAS, no registros: 30 por ventana deja ancho para 4 bacterias × DO/DC en cada una.
+  protected readonly window = createWindowState(
+    computed(() => this.days().length),
+    30,
+  );
   protected readonly toggles = createSeriesToggles<ChartSeriesKey>(DEFAULT_SERIES_TYPE);
   protected readonly chartTypeOptions = CHART_TYPE_OPTIONS;
+
+  // Punto de muestreo de la banda de microbiología (DO / DC / ambos).
+  protected readonly samplingPointOptions = SAMPLING_POINT_OPTIONS;
+  protected readonly samplingPoint = signal<SamplingPointFilter>('ALL');
+  protected readonly microLimitLabel = MICRO_LIMIT_LABEL;
   // Resuelve tokens de color en el template (swatches de series y del tooltip de crosshair).
   protected readonly chartToken = chartToken;
 
@@ -419,25 +542,20 @@ export class ThpsTolerance {
     // Inyecta la config de zoom en cada banda viva (imperativo, no vía `options` nuevas, para
     // no reinicializar los `<p-chart>` al cambiar de modo). Re-aplica el rango de zoom
     // persistido cuando `bands()` recrea una gráfica (mover slider, toggles, datos nuevos).
-    // También reaplica el ancho de barra según el zoom vigente (barThicknessScale): igual que
-    // el zoom, imperativo sobre la instancia viva para no reinicializar el <p-chart> en cada
-    // paso — por eso corre en cada pasada, no sólo cuando cambia `mode`.
     afterEveryRender(() => {
       const mode = this.bandMode();
       const bounds = this.bandZoomBounds();
-      const barScale = barThicknessScale(this.bandZoomLevel());
       for (const c of this.liveCharts()) {
-        if (this.configuredBands.get(c) !== mode) {
-          this.configuredBands.set(c, mode);
-          (c.options.plugins ??= {}).zoom = buildZoomOptions({
-            mode,
-            axisMode: 'x',
-            onZoomComplete: (src) => this.syncBandZoom(src),
-            onPanComplete: (src) => this.syncBandZoom(src),
-          });
-          if (bounds) c.zoomScale('x', { min: bounds[0], max: bounds[1] }, 'none');
-        }
-        applyBarScale(c, barScale);
+        if (this.configuredBands.get(c) === mode) continue;
+        this.configuredBands.set(c, mode);
+        setRefLinesHidden(c, !this.refLinesVisible()); // la gráfica recreada pierde la marca
+        (c.options.plugins ??= {}).zoom = buildZoomOptions({
+          mode,
+          axisMode: 'x',
+          onZoomComplete: (src) => this.syncBandZoom(src),
+          onPanComplete: (src) => this.syncBandZoom(src),
+        });
+        if (bounds) c.zoomScale('x', { min: bounds[0], max: bounds[1] }, 'none');
         c.update('none');
       }
     });
@@ -498,9 +616,7 @@ export class ThpsTolerance {
 
   protected onDownloadBands(kind: 'png' | 'csv'): void {
     const charts = this.liveCharts();
-    const base = charts.length
-      ? buildChartFileName('thps-series', charts[0])
-      : 'thps-series';
+    const base = this.exportFileName();
     if (kind === 'csv') {
       downloadText(this.buildCsv(), `${base}.csv`);
       return;
@@ -544,14 +660,29 @@ export class ThpsTolerance {
   }
 
   private pngHeader(): { title: string; subtitle?: string } {
-    return { title: 'Tolerancia THPS · series sincronizadas', subtitle: this.bandsSubtitle() };
+    // La etiqueta del límite de microbiología es HTML: en la imagen exportada va en el subtítulo.
+    const limit = this.refLinesVisible() ? ` · ${MICRO_LIMIT_LABEL} (línea roja)` : '';
+    return {
+      title: 'Tolerancia THPS · series sincronizadas',
+      subtitle: this.bandsSubtitle() + limit,
+    };
+  }
+
+  /** `thps-series-2025-01_2025-12`: el eje X son índices, así que el rango sale de las fechas. */
+  private exportFileName(): string {
+    const month = (day: ThpsDay) => new Date(day.timestamp).toISOString().slice(0, 7);
+    const days = this.days();
+    return days.length
+      ? `thps-series-${month(days[0])}_${month(days[days.length - 1])}`
+      : 'thps-series';
   }
 
   /** CSV combinado de las 3 bandas: una fila por registro con todas las series. */
   private buildCsv(): string {
-    const headers = ['Fecha', ...ALL_SERIES.map((s) => s.label)];
+    const headers = ['Fecha', 'Punto de muestreo', ...ALL_SERIES.map((s) => s.label)];
     const rows = this.sortedRows().map((r) => [
       new Date(r.timestamp).toISOString().slice(0, 10),
+      r.samplingPoint,
       ...ALL_SERIES.map((s) => r[s.key] ?? null),
     ]);
     return matrixToCsv([headers, ...rows]);
@@ -606,18 +737,24 @@ export class ThpsTolerance {
       .map(toChartRow),
   );
 
+  /** Fechas del eje X, común a las 3 bandas. Sin las que no traen ningún valor que dibujar. */
+  readonly days = computed<ThpsDay[]>(() =>
+    groupByDay(this.sortedRows().filter((r) => ALL_SERIES.some((cfg) => r[cfg.key] != null))),
+  );
+
   readonly hasChartData = computed(() => this.sortedRows().length > 0);
 
   // Rango X dibujado = ventana visible (no todo el histórico), para que los puntos no se
-  // amontonen. Mapea los índices de fila del slider a timestamps; común a las 3 bandas.
+  // amontonen. Índices de fecha, con medio hueco de margen para no cortar las barras de los
+  // extremos; común a las 3 bandas.
   readonly xDomain = computed(() => {
-    const rows = this.sortedRows();
-    if (!rows.length) return { min: 0, max: 0 };
-    const lastIdx = rows.length - 1;
+    const days = this.days();
+    if (!days.length) return { min: 0, max: 0 };
+    const lastIdx = days.length - 1;
     const [start, end] = this.window.range();
     const s = Math.min(Math.max(start, 0), lastIdx);
     const e = Math.min(Math.max(end, s), lastIdx);
-    return { min: rows[s].timestamp, max: rows[e].timestamp };
+    return { min: s - 0.5, max: e + 0.5 };
   });
 
   // Tope del eje y1 (Residual, %) de la banda FWV: al menos 20 (límite contractual) + holgura.
@@ -646,22 +783,43 @@ export class ThpsTolerance {
     }),
   );
 
-  // Eje log: 0 real se grafica en el piso logZeroFloor; el tope es el máx. histórico con holgura.
+  // Eje log: 0 real se grafica en el piso logZeroFloor; el tope es el máx. histórico con holgura,
+  // y nunca por debajo del límite para que su línea siempre se vea.
   readonly band4YMax = computed(() => {
     const vals = this.bandValues(BAND4_SERIES)
       .filter((v): v is number => v != null && Number.isFinite(v))
       .map((v) => (v === 0 ? this.logZeroFloor : v));
-    return vals.length ? Math.max(...vals) * 1.5 : undefined;
+    return vals.length ? Math.max(COMPLIANCE_THRESHOLD, ...vals) * 1.5 : undefined;
   });
 
   readonly windowLabel = computed(() => {
-    const rows = this.sortedRows();
-    if (!rows.length) return '';
-    const lastIdx = rows.length - 1;
+    const days = this.days();
+    if (!days.length) return '';
+    const lastIdx = days.length - 1;
     const [start, end] = this.window.range();
     const s = Math.min(Math.max(start, 0), lastIdx);
     const e = Math.min(Math.max(end, 0), lastIdx);
-    return `${formatBandDate(rows[s].timestamp)} → ${formatBandDate(rows[e].timestamp)}`;
+    return `${formatBandDate(days[s].timestamp)} → ${formatBandDate(days[e].timestamp)}`;
+  });
+
+  // Aviso bajo el selector: que una gráfica vacía o con menos barras no parezca un error.
+  readonly samplingPointNotice = computed<string | null>(() => {
+    const filter = this.samplingPoint();
+    if (filter === 'ALL') return null;
+    const measured = this.sortedRows().filter((r) =>
+      BAND4_SERIES.some((cfg) => r[cfg.key] != null),
+    );
+    const unknown = measured.filter((r) => !r.samplingPoint).length;
+    return (
+      [
+        measured.some((r) => matchesPoint(r, filter))
+          ? ''
+          : `No hay mediciones ${filter} en el periodo.`,
+        unknown ? `Mediciones sin punto de muestreo registrado (sólo en «Ambos»): ${unknown}.` : '',
+      ]
+        .filter(Boolean)
+        .join(' ') || null
+    );
   });
 
   // Las 3 bandas en un solo computed: misma estructura, recorrida con @for en el template.
@@ -669,23 +827,23 @@ export class ThpsTolerance {
   // band3 su eje y1 (Residual) + línea de referencia del 20%.
   readonly bands = computed<ThpsBand[]>(() => {
     const rows = this.sortedRows();
+    const days = this.days();
     const visible = this.toggles.visible();
     const types = this.toggles.types();
     const xDomain = this.xDomain();
-    const onHover = (ts: number | null, x: number, y: number) => this.onBandHover(ts, x, y);
+    const samplingPoint = this.samplingPoint();
+    const onHover = (day: number | null, x: number, y: number) => this.onBandHover(day, x, y);
 
     return BAND_DEFS.map((def) => {
-      const datasets = def.series
-        .filter((cfg) => visible[cfg.key] && seriesHasData(rows, cfg))
-        .map((cfg) =>
-          def.log
-            ? buildLogDataset(rows, cfg, this.logZeroFloor, types[cfg.key])
-            : buildLinearDataset(rows, cfg, types[cfg.key]),
-        );
+      const series = def.series.filter((cfg) => visible[cfg.key] && seriesHasData(rows, cfg));
+      const barCount = series.filter((cfg) => types[cfg.key] === 'bar').length;
+      const datasets = def.log
+        ? buildMicroDatasets(days, series, types, samplingPoint, this.logZeroFloor)
+        : series.map((cfg) => buildLinearDataset(days, cfg, types[cfg.key], barCount));
 
       // Sólo band4 (la última) pinta los ticks del eje X; las demás alinean su chartArea con ella.
       // Un xScale nuevo por banda: Chart.js muta la config de escala por instancia.
-      const xScale = buildXScale(xDomain, def.id === 'band4');
+      const xScale = buildXScale(xDomain, def.id === 'band4', days);
 
       let options: ReturnType<typeof buildBandOptions>;
       if (def.id === 'band1') {
@@ -718,7 +876,17 @@ export class ThpsTolerance {
             max: this.band4YMax(),
           }),
           onHover,
+          {
+            referenceLine: {
+              value: COMPLIANCE_THRESHOLD,
+              color: chartToken('--chart-limite-micro'),
+            },
+          },
         );
+        Object.assign(options.plugins.legend, {
+          onClick: MICRO_LEGEND.onClick,
+          labels: { ...options.plugins.legend.labels, generateLabels: MICRO_LEGEND.generateLabels },
+        });
       }
 
       return {
@@ -728,27 +896,41 @@ export class ThpsTolerance {
         data: { datasets },
         options,
         plugins:
-          def.id === 'band3'
-            ? [crosshairSyncPlugin, referenceLinePlugin]
-            : [crosshairSyncPlugin],
+          def.id === 'band1' ? [crosshairSyncPlugin] : [crosshairSyncPlugin, referenceLinePlugin],
       };
     });
   });
 
-  readonly hoveredTimestamp = signal<number | null>(null);
-  readonly hoveredPixel = signal<{ x: number; y: number }>({ x: 0, y: 0 });
+  readonly hoveredIndex = signal<number | null>(null);
+  readonly hoveredPixel = signal({ x: 0, y: 0, left: false, up: false });
 
-  readonly hoveredRow = computed<ThpsChartRow | null>(() => {
-    const ts = this.hoveredTimestamp();
-    const rows = this.sortedRows();
-    if (ts == null || !rows.length) return null;
-    return rows.reduce((closest, r) =>
-      Math.abs(r.timestamp - ts) < Math.abs(closest.timestamp - ts) ? r : closest,
-    );
+  // Todo lo medido en la fecha bajo el cursor. Dosis y FWV son del día; residual y bacterias son de
+  // cada muestra, así que llevan su punto (DO/DC/sin punto). Las bacterias respetan el selector de la banda.
+  readonly hoveredDay = computed(() => {
+    const index = this.hoveredIndex();
+    const days = this.days();
+    if (index == null || !days.length) return null;
+    const day = days[Math.min(Math.max(Math.round(index), 0), days.length - 1)];
+    const filter = this.samplingPoint();
+
+    const rows = ALL_SERIES.map((cfg) => {
+      const isMicro = BAND4_SERIES.includes(cfg);
+      if (!isMicro && cfg.key !== 'residualPct') {
+        return { cfg, values: dayPoints([day], cfg.key).map(({ y }) => ({ value: y, point: '' })) };
+      }
+      const values = day.rows
+        .filter((r) => r[cfg.key] != null && (!isMicro || matchesPoint(r, filter)))
+        .map((r) => ({ value: r[cfg.key], point: r.samplingPoint || UNKNOWN_POINT_LABEL }));
+      return { cfg, values };
+    }).filter((row) => row.values.length);
+
+    return { timestamp: day.timestamp, rows };
   });
 
-  onBandHover(timestamp: number | null, x: number, y: number): void {
-    this.hoveredTimestamp.set(timestamp);
-    this.hoveredPixel.set({ x, y });
+  onBandHover(dayIndex: number | null, x: number, y: number): void {
+    this.hoveredIndex.set(dayIndex);
+    // Cerca del borde derecho/inferior el tooltip se abre hacia el otro lado para no cortarse.
+    const { clientWidth, clientHeight } = document.documentElement;
+    this.hoveredPixel.set({ x, y, left: x > clientWidth - 300, up: y > clientHeight - 300 });
   }
 }

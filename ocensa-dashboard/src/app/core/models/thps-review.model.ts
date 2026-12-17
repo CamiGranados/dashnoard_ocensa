@@ -20,6 +20,7 @@ export interface ThpsReviewRecord {
   bhtPlanct: number | null;
   bpaPlanct: number | null;
   bsrPlanct: number | null;
+  samplingPoint: string; // 'DO' | 'DC'; vacío en los registros que no lo traían
 }
 
 export interface ThpsReviewResponse {
@@ -28,7 +29,8 @@ export interface ThpsReviewResponse {
 }
 
 export interface ThpsChartRow {
-  timestamp: number; // date, como epoch ms, para el eje X numérico
+  timestamp: number; // date, como epoch ms
+  samplingPoint: string; // 'DO' | 'DC' | '' (sin registrar)
   dosisReal: number | null; // realInjectedDose
   dosisProgramada: number | null; // scheduled_Dose
   residualPct: number | null; // residual_per
