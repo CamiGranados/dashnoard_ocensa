@@ -1,0 +1,120 @@
+/* Cabecera (.dialog-card-header, .icon-card…) y botones (.btn-outline/.btn-solid): styles.css */
+
+.import-type__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 560px) {
+  .import-type__options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.import-type__option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-white);
+  cursor: pointer;
+  transition: border-color 0.2s ease-in-out, background-color 0.2s ease-in-out,
+    box-shadow 0.2s ease-in-out;
+}
+
+.import-type__option:hover {
+  border-color: var(--color-primary-muted);
+  background: var(--color-accent-light);
+}
+
+.import-type__option:has(.import-type__radio:focus-visible) {
+  outline: 2px solid var(--color-primary-muted);
+  outline-offset: 2px;
+}
+
+.import-type__option--selected,
+.import-type__option--selected:hover {
+  border-color: var(--color-green);
+  background: var(--color-success-bg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* El radio nativo da teclado (flechas) y semántica; la tarjeta es lo que se ve. */
+.import-type__radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.import-type__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: 18px;
+  transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out;
+}
+
+.import-type__option--selected .import-type__icon {
+  background: var(--color-green-icon-bg);
+  color: var(--color-green);
+}
+
+.import-type__title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.import-type__description {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-gray-mid);
+}
+
+.import-type__check {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  font-size: 18px;
+  color: var(--color-green);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.2s ease-in-out, transform 0.2s ease-in-out;
+}
+
+.import-type__option--selected .import-type__check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.import-type__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+button.btn-solid:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-type__option,
+  .import-type__icon,
+  .import-type__check {
+    transition: none;
+  }
+}

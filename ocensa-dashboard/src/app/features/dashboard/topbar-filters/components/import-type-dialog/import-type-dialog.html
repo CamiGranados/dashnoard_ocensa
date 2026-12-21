@@ -1,0 +1,54 @@
+<p-dialog
+  [(visible)]="visible"
+  [modal]="true"
+  [style]="{ width: '620px' }"
+  [breakpoints]="{ '640px': '92vw' }"
+  [draggable]="false"
+  [resizable]="false"
+  (onHide)="onHide()"
+>
+  <ng-template #header>
+    <div class="dialog-card-header">
+      <div class="icon-card">
+        <i class="fa-solid fa-file-import icon-dialog" aria-hidden="true"></i>
+      </div>
+      <div class="dialog-header-text">
+        <span>Importar datos</span>
+        <p id="import-type-pregunta">
+          ¿Los archivos que vas a cargar son datos nuevos o una actualización de datos?
+        </p>
+      </div>
+    </div>
+  </ng-template>
+
+  <div class="import-type__options" role="radiogroup" aria-labelledby="import-type-pregunta">
+    @for (option of options; track option.value) {
+      <label class="import-type__option" [class.import-type__option--selected]="tipo() === option.value">
+        <input
+          class="import-type__radio"
+          type="radio"
+          name="import-type"
+          [value]="option.value"
+          [checked]="tipo() === option.value"
+          (change)="tipo.set(option.value)"
+        />
+        <span class="import-type__icon" aria-hidden="true">
+          <i [class]="option.icon"></i>
+        </span>
+        <span class="import-type__title">{{ option.title }}</span>
+        <span class="import-type__description">{{ option.description }}</span>
+        <i class="fa-solid fa-circle-check import-type__check" aria-hidden="true"></i>
+      </label>
+    }
+  </div>
+
+  <ng-template #footer>
+    <div class="import-type__footer">
+      <button type="button" class="btn-outline" (click)="cancelar()">Cancelar</button>
+      <button type="button" class="btn-solid" [disabled]="!tipo()" (click)="continuar()">
+        Continuar
+        <i class="pi pi-arrow-right" aria-hidden="true"></i>
+      </button>
+    </div>
+  </ng-template>
+</p-dialog>

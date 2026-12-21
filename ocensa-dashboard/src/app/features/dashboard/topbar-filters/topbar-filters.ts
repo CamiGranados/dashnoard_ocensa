@@ -17,6 +17,7 @@ import { forkJoin, Subject } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import { MultiSelect } from 'primeng/multiselect';
 import { ALL_MONTHS, normalizeMonthSelection, toMonthsFilter } from './month-selection';
+import { ImportType, ImportTypeDialog } from './components/import-type-dialog/import-type-dialog';
 
 interface FilterOption {
   label: string;
@@ -35,7 +36,7 @@ export interface Tank {
 
 @Component({
   selector: 'app-topbar-filters',
-  imports: [CommonModule, FormsModule, Select, Button, FileUploadModule, DialogModule, ToastModule, Spinner, MultiSelect],
+  imports: [CommonModule, FormsModule, Select, Button, FileUploadModule, DialogModule, ToastModule, Spinner, MultiSelect, ImportTypeDialog],
   templateUrl: './topbar-filters.html',
   styleUrl: './topbar-filters.css',
   providers: [MessageService],
@@ -45,6 +46,8 @@ export class TopbarFilters implements OnInit, OnDestroy {
   excelUpload = viewChild.required<FileUpload>('excelUpload');
 
   readonly max_files = 5; // Maximum number of files allowed
+  /** Paso 1 de "Importar Datos": ¿datos nuevos o actualización? */
+  readonly displayImportType = signal(false);
   displayModalFiles: boolean = false;
   selectedFiles: File[] = [];
   firstFilterErrors = signal<fileError[]>([]);
@@ -274,6 +277,23 @@ export class TopbarFilters implements OnInit, OnDestroy {
 
   onFileRemoved(event: FileRemoveEvent): void {
     this.selectedFiles = this.selectedFiles.filter((file) => file !== event.file);
+  }
+
+  showImportTypeDialog(): void {
+    this.displayImportType.set(true);
+  }
+
+  onImportTypeSelected(tipo: ImportType): void {
+    if (tipo === 'nuevos') {
+      this.showAlertLoadedFiles();
+      return;
+    }
+    // TODO: flujo de actualización de datos (pendiente de definir).
+    this.messageService.add({
+      severity: 'info',
+      summary: 'Actualización de datos',
+      detail: 'Esta opción estará disponible próximamente.',
+    });
   }
 
   showAlertLoadedFiles(): void {

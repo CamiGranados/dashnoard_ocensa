@@ -61,10 +61,12 @@
     </div>
 
     <div class="topbar-actions">
-      <p-button label="Importar Datos" (onClick)="showAlertLoadedFiles()" icon="pi pi-upload" iconPos="left"></p-button>
+      <p-button label="Importar Datos" (onClick)="showImportTypeDialog()" icon="pi pi-upload" iconPos="left"></p-button>
     </div>
   </div>
 </div>
+
+<app-import-type-dialog [(visible)]="displayImportType" (selected)="onImportTypeSelected($event)" />
 
 <p-dialog
   [(visible)]="displayModalFiles"

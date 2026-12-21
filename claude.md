@@ -20,8 +20,10 @@ Colores principales y estilos incluirlos en styles.css y llamarlos en cada compo
 - `core/interceptors` — interceptores HTTP (`loading.interceptor.ts`).
 - `shared/components` — componentes reutilizables sin estado, fuera de `core/` (p.ej. `spinner`).
 - `shared/charts` — capa compartida de gráficas (tokens de color, `Chart.defaults`, estado de ventana/toggles, dataset builder, contenedor `ChartFrame` + `ChartToolbar` con zoom/exportar/expandir). Ver sección "Gráficas".
-- `layout/` — `shell`, `sidebar` (chrome de la app).
+- `layout/` — `shell`, `sidebar`, `topbar` (chrome de la app). `topbar` = barra blanca superior copiada del header del proyecto de cupones (sin campana): píldora con iniciales, correo de la sesión y rol (`UsersService.findByEmail`, provisional hasta el login real), engranaje = `p-select` con aspecto de botón ("Listado de usuarios" → `/user-list`, "Límites operacionales" → `/operational-limits`; su valor se deriva de la URL) y cerrar sesión. Estilos globales del panel (`.settings-panel`) en `styles.css` porque se monta en `<body>`.
+- `auth/login/` — pantalla `/login` (ruta de primer nivel, FUERA del `Shell`: sin sidebar). Subcomponente `components/process-flow` (flujo animado sólo SVG + CSS, respeta `prefers-reduced-motion`). Tokens `--login-*` en `styles.css`. Es la página por defecto (`''` redirige a `/login`). Aún no hay endpoint de login en el backend ni guard: el submit NO valida credenciales, simula la espera, guarda el correo escrito en `core/services/session.service.ts` (sessionStorage, provisional hasta el login real) y navega al home (`/overview`).
 - `features/dashboard/` — `dashboard-shell` (layout de la sección con `<app-topbar-filters>` + `<router-outlet>`), `topbar-filters` (filtros globales de tanque/año/mes + importación de Excel), `overview` (vista ejecutiva), `data-upload` (carga y preview de Excel), y `tabs/` (`corrosion`, `gaps`, `microbiology`, `physicochemistry`, `thps-tolerance`).
+- `features/operational-limits` — vista `/operational-limits` (dentro del `Shell`, sin filtros): tabla + modal para agregar/editar el mínimo y máximo de cada variable (`LimitsService` → `GET/POST/PUT /limits`, tabla `Limits_Values`). Reutiliza el CSS de `user-list` y `register-user-modal` (`styleUrl` apunta a esos archivos): un cambio allí afecta a las dos vistas. `physicochemistry` lee de ahí los límites de sus mini-gráficas, enlazados por `variableKey` (= campo de `PhysicalChemistryRecord`), no por el nombre; las variables agregadas a mano no tienen clave ni gráfica.
 - Rutas en `app.routes.ts`, todas con `loadComponent` (lazy).
 
 ## Convenciones observadas
@@ -31,14 +33,14 @@ Colores principales y estilos incluirlos en styles.css y llamarlos en cada compo
 - Dominio de negocio y UI en español (`filtros`, `tanque`, `archivos`, mensajes de usuario); identificadores técnicos de Angular/TS en inglés. Mantener ese mismo mix al añadir código nuevo.
 - Estado con signals (`signal`/`computed`/`effect`) es el patrón dominante; RxJS se usa puntualmente para llamadas HTTP crudas, `debounceTime` en filtros y `forkJoin` para cargas paralelas. Para datos derivados de HTTP nuevos, preferir `httpResource` (ver `overview.service.ts`) sobre subscribe manual cuando encaje.
 - Colores y tokens de diseño centralizados como variables CSS en `src/styles.css` (`--color-primary`, `--shadow-md`, etc.); los componentes los consumen con `var(--...)`, no hardcodean hex nuevos. Las gráficas (`<p-chart>` pinta sobre `<canvas>`, el CSS no llega) son la excepción: sus colores viven en `shared/charts/chart-tokens.css` (`--chart-*`) y entran a la config JS vía `chartToken()` — ver sección "Gráficas".
-- El backend expone endpoints tipo `/Tanks/summary`, `/Tanks/years`, `/Tanks/listTanks`, `/Tanks/fwv`, `/LoadFile/procesar` bajo `environment.apiUrl`.
+- El backend expone endpoints tipo `/Tanks/summary`, `/Tanks/years`, `/Tanks/listTanks`, `/Tanks/fwv`, `/LoadFile/procesar`, `/limits` bajo `environment.apiUrl`.
 
 ## Layout y rutas
 
 - Jerarquía: `Shell` (layout global) → `DashboardShell` → pantallas. Cada shell tiene su propio `<router-outlet>`.
-- `<app-sidebar>` se renderiza una sola vez en layout/shell. `<app-topbar-filters>` una sola vez en su shell. Nunca dentro de las pantallas hijas: si se duplican, se destruyen y recrean en cada navegación y la selección del usuario se pierde.
+- `<app-sidebar>` y `<app-topbar>` se renderizan una sola vez en layout/shell. `<app-topbar-filters>` una sola vez en su shell. Nunca dentro de las pantallas hijas: si se duplican, se destruyen y recrean en cada navegación y la selección del usuario se pierde.
 - Los filtros no aplican a todas las pantallas del dashboard (`overview` y `data-upload` no los usan). Las rutas que sí los necesitan van agrupadas bajo un shell intermedio, no condicionadas con `@if`
-- Al agrupar rutas con `path: ''`, la ruta de `overview` necesita `pathMatch: 'full'` o captura por prefijo todas las demás.
+- La raíz `''` es del login (redirect con `pathMatch: 'full'`, si no captura por prefijo todas las demás). El home / Vista Ejecutiva vive en `/overview`: para volver "al inicio" del dashboard navegar a `/overview`, nunca a `/` (eso manda al login).
 - Las tabs no reciben los filtros por `input`: los leen inyectando `core/services/filters-state.service.ts`(FiltersStateService), única fuente de verdad de tanque/año/mes.
 - La ruta en la URL coincide con el nombre de la carpeta (`/data-upload` → `features/dashboard/data-upload/`).
 

@@ -39,6 +39,7 @@
   --color-green-light:    #e2fae2;
   --color-green-mid:      #239a59;
   --color-green-dark:     #0c4f30;
+  --color-green-icon-bg:  #e3f7e4;
   --color-orange:         #e8590c;
   --color-amber:          #b7791f;
   --color-text-body:      #4a5568;
@@ -266,6 +267,53 @@ body {
   color: var(--color-muted);
   filter: drop-shadow(3px 5px 2px rgba(6, 21, 90, 0.04))
 }
+
+/* ------------------ Cabecera de los <p-dialog> de importación (topbar-filters) ------------------ */
+.dialog-card-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.dialog-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dialog-header-text span {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-primary);
+  filter: drop-shadow(3px 5px 2px rgba(6, 21, 90, 0.15));
+}
+
+.dialog-header-text p {
+  font-size: 13px;
+  color: var(--color-muted);
+  margin: 0;
+}
+
+.icon-card {
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 45px;
+  height: 45px;
+  background: var(--color-green-icon-bg);
+}
+
+.icon-dialog {
+  background: linear-gradient(var(--color-green-mid), var(--color-green-dark));
+  filter: drop-shadow(3px 5px 2px rgba(6, 21, 90, 0.2));
+  font-size: 25px;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 /* ------------------ Botones genéricos para modales ------------------ */
 button.btn-outline,
 button.btn-solid {

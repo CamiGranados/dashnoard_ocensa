@@ -221,51 +221,8 @@
   background-color: #f6f9fd;
 }
 
-/* --------------------------------------- Modal style ------------------- */
-.dialog-card-header{
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-}
-
-.dialog-header-text{
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.dialog-header-text span {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--color-primary);
-  filter: drop-shadow(3px 5px 2px rgba(6, 21, 90, 0.15));
-}
-
-.dialog-header-text p {
-  font-size: 13px;
-  color: var(--color-muted);
-  margin: 0;
-}
-.icon-card{
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 45px;
-  height: 45px;
-  background: #e3f7e4;
-}
-
-.icon-dialog{
-  background: linear-gradient(var(--color-green-mid), var(--color-green-dark));
-  filter: drop-shadow(3px 5px 2px rgba(6, 21, 90, 0.2));
-  font-size: 25px;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-
+/* Cabecera del modal (.dialog-card-header, .icon-card, …): global en styles.css, la comparte
+   con components/import-type-dialog. */
 
 /* --------------------------------------- File upload dropzone ------------------- */
 :host ::ng-deep .upload-box .p-fileupload-header {
