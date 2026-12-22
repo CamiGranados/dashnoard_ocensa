@@ -1,8 +1,57 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ValidationErrors, ValidatorFn } from '@angular/forms';
 
-/** Estados de la vista "Crear tu contraseña". `error` = el backend no respondió (no es el enlace). */
+/** Estados de la vista de contraseña. `error` = el backend no respondió (no es el enlace). */
 export type EstadoVista = 'loading' | 'form' | 'expired' | 'success' | 'error';
+
+/**
+ * De qué correo viene el enlace: invitación (`/crear-contrasena`, el usuario aún no tiene
+ * contraseña) o "¿Olvidó su contraseña?" (`/restablecer-contrasena`). Va en `data.modo` de la ruta;
+ * cambia los textos y los endpoints, no el formulario.
+ */
+export type ModoContrasena = 'invitacion' | 'recuperacion';
+
+export interface TextosVista {
+  verificando: string;
+  titulo: string;
+  /** Va después de "Hola, {nombre}." */
+  intro: string;
+  etiquetaContrasena: string;
+  botonGuardar: string;
+  vencidoTexto: string;
+  vencidoBoton: { texto: string; ruta: string };
+  exitoTitulo: string;
+  exitoTexto: string;
+}
+
+export const TEXTOS: Record<ModoContrasena, TextosVista> = {
+  invitacion: {
+    verificando: 'Verificando tu invitación…',
+    titulo: 'Crea tu contraseña',
+    intro: 'Define la contraseña con la que vas a ingresar a CIC Analytics.',
+    etiquetaContrasena: 'Contraseña',
+    botonGuardar: 'Guardar contraseña',
+    vencidoTexto:
+      'Puede que haya vencido, que ya se haya usado o que te hayan enviado uno más reciente. ' +
+      'Pide al administrador que te envíe una nueva invitación.',
+    vencidoBoton: { texto: 'Volver al inicio', ruta: '/login' },
+    exitoTitulo: '¡Contraseña creada!',
+    exitoTexto: 'Ya puedes iniciar sesión con tu correo y la contraseña que acabas de crear.',
+  },
+  recuperacion: {
+    verificando: 'Verificando tu enlace…',
+    titulo: 'Restablece tu contraseña',
+    intro: 'Escribe la nueva contraseña con la que vas a ingresar a CIC Analytics.',
+    etiquetaContrasena: 'Nueva contraseña',
+    botonGuardar: 'Actualizar contraseña',
+    vencidoTexto:
+      'Puede que haya vencido, que ya se haya usado o que hayas pedido uno más reciente. ' +
+      'Solicita un enlace nuevo para restablecer tu contraseña.',
+    vencidoBoton: { texto: 'Solicitar un enlace nuevo', ruta: '/recuperar-contrasena' },
+    exitoTitulo: '¡Contraseña actualizada!',
+    exitoTexto: 'Ya puedes iniciar sesión con tu correo y tu nueva contraseña.',
+  },
+};
 
 export const PASSWORD_MAX = 128;
 

@@ -725,6 +725,10 @@
   color: #b91c1c;
 }
 
+.data-upload__success-modal-header {
+  color: var(--color-success);
+}
+
 .data-upload__error-modal-header i {
   font-size: 1.1rem;
 }

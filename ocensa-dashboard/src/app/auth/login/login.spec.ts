@@ -1,8 +1,33 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
+import { environment } from '../../../environments/environment';
+import { LoginResponse } from '../../core/models/auth.model';
 import { SessionService } from '../../core/services/session.service';
 import { Login } from './login';
+
+const RESPUESTA: LoginResponse = {
+  token: 'token-de-prueba',
+  expiresAt: '2999-01-01T00:00:00Z',
+  user: {
+    id: 7,
+    firstName: 'Ana',
+    lastName: 'Pérez',
+    email: 'ana.perez@empresa.com',
+    companyId: 1,
+    companyName: 'CIC',
+    roleId: 2,
+    roleName: 'Operador',
+    isActive: true,
+    hasPassword: true,
+    lastAccessAt: null,
+    createdAt: '2026-11-30T15:00:00Z',
+    updatedAt: null,
+    createdBy: null,
+  },
+};
 
 describe('Login', () => {
   let fixture: ComponentFixture<Login>;
@@ -23,6 +48,7 @@ describe('Login', () => {
     sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [Login],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Login);
@@ -51,24 +77,59 @@ describe('Login', () => {
     expect(submitButton().disabled).toBe(true);
   });
 
-  it('al ingresar guarda la sesión y lleva al home (Vista Ejecutiva)', async () => {
+  it('al ingresar valida contra el backend, guarda la sesión y lleva al home', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await type('#login-username', ' ana.perez@empresa.com ');
+    await type('#login-password', 'Secreto#1');
+
+    submitButton().click();
+    fixture.detectChanges();
+    expect(submitButton().textContent).toContain('Validando credenciales');
+    expect(navigate).not.toHaveBeenCalled();
+
+    const peticion = TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/auth/login`);
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toEqual({ email: 'ana.perez@empresa.com', password: 'Secreto#1' });
+    peticion.flush(RESPUESTA);
+
+    const session = TestBed.inject(SessionService);
+    expect(session.correo()).toBe('ana.perez@empresa.com');
+    expect(session.rol()).toBe('Operador');
+    expect(session.token()).toBe('token-de-prueba');
+    expect(navigate).toHaveBeenCalledWith('/overview');
+  });
+
+  it('con credenciales incorrectas muestra el error, no guarda sesión ni navega', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     await type('#login-username', 'ana.perez@empresa.com');
-    await type('#login-password', 'secreto');
+    await type('#login-password', 'mala');
 
-    vi.useFakeTimers();
-    try {
-      submitButton().click();
-      fixture.detectChanges();
-      expect(submitButton().textContent).toContain('Validando credenciales');
-      expect(navigate).not.toHaveBeenCalled();
+    submitButton().click();
+    TestBed.inject(HttpTestingController)
+      .expectOne(`${environment.apiUrl}/auth/login`)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    await fixture.whenStable();
 
-      vi.runAllTimers();
-      expect(TestBed.inject(SessionService).correo()).toBe('ana.perez@empresa.com');
-      expect(navigate).toHaveBeenCalledWith('/overview');
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(el.querySelector('#login-error')?.textContent).toContain('Correo o contraseña incorrectos.');
+    expect(submitButton().disabled).toBe(false);
+    expect(TestBed.inject(SessionService).correo()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('con la cuenta bloqueada (403 USER_BLOCKED) lo dice y no inicia sesión', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await type('#login-username', 'ana.perez@empresa.com');
+    await type('#login-password', 'ClaveCorrecta1!');
+
+    submitButton().click();
+    TestBed.inject(HttpTestingController)
+      .expectOne(`${environment.apiUrl}/auth/login`)
+      .flush({ status: 403, code: 'USER_BLOCKED' }, { status: 403, statusText: 'Forbidden' });
+    await fixture.whenStable();
+
+    expect(el.querySelector('#login-error')?.textContent).toContain('Su cuenta está bloqueada');
+    expect(TestBed.inject(SessionService).correo()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('alterna la visibilidad de la contraseña', async () => {
@@ -80,6 +141,23 @@ describe('Login', () => {
     await fixture.whenStable();
     expect(input.type).toBe('text');
     expect(toggle.getAttribute('aria-label')).toBe('Ocultar contraseña');
+  });
+
+  it('"¿Olvidó su contraseña?" lleva a /recuperar-contrasena con el correo ya escrito', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const link = () =>
+      [...el.querySelectorAll<HTMLButtonElement>('.field__link')].find((b) =>
+        b.textContent?.includes('¿Olvidó su contraseña?'),
+      )!;
+
+    link().click();
+    expect(navigate).toHaveBeenLastCalledWith(['/recuperar-contrasena'], { state: undefined });
+
+    await type('#login-username', ' ana.perez@empresa.com ');
+    link().click();
+    expect(navigate).toHaveBeenLastCalledWith(['/recuperar-contrasena'], {
+      state: { email: 'ana.perez@empresa.com' },
+    });
   });
 
   it('no incluye los elementos excluidos del diseño', () => {

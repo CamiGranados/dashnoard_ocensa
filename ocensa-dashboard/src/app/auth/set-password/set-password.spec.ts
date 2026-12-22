@@ -10,7 +10,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 
 import { environment } from '../../../environments/environment';
 import { SetPassword } from './set-password';
-import { fortalezaDe, requisitosContrasena } from './set-password.config';
+import { ModoContrasena, fortalezaDe, requisitosContrasena } from './set-password.config';
 
 const API = environment.apiUrl;
 const VALIDA = 'Segura#2026';
@@ -21,7 +21,7 @@ describe('SetPassword', () => {
   let http: HttpTestingController;
   let navigate: ReturnType<typeof vi.spyOn>;
 
-  async function crear(token: string | null): Promise<void> {
+  async function crear(token: string | null, modo: ModoContrasena = 'invitacion'): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [SetPassword],
       providers: [
@@ -30,7 +30,12 @@ describe('SetPassword', () => {
         provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap(token ? { token } : {}) } },
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap(token ? { token } : {}),
+              data: { modo },
+            },
+          },
         },
       ],
     }).compileComponents();
@@ -223,6 +228,76 @@ describe('SetPassword', () => {
     await fixture.whenStable();
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('al menos un número');
     expect(texto()).toContain('Crea tu contraseña');
+  });
+
+  describe('modo recuperación (/restablecer-contrasena)', () => {
+    const peticionRecuperacion = (): TestRequest =>
+      http.expectOne((r) => r.method === 'GET' && r.url === `${API}/auth/reset-password`);
+
+    async function abrirRecuperacion(): Promise<void> {
+      await crear('xyz', 'recuperacion');
+      peticionRecuperacion().flush({ firstName: 'Ana', email: 'ana@empresa.com' });
+      await fixture.whenStable();
+    }
+
+    it('valida el token en /auth/reset-password y muestra los textos de recuperación', async () => {
+      await crear('xyz', 'recuperacion');
+      fixture.detectChanges();
+      expect(texto()).toContain('Verificando tu enlace');
+      const req = peticionRecuperacion();
+      expect(req.request.params.get('token')).toBe('xyz');
+      req.flush({ firstName: 'Ana', email: 'ana@empresa.com' });
+      await fixture.whenStable();
+
+      expect(texto()).toContain('Restablece tu contraseña');
+      expect(texto()).toContain('Hola, Ana');
+      expect(host.querySelector('label[for="sp-password"]')?.textContent).toContain(
+        'Nueva contraseña',
+      );
+      expect(boton().textContent).toContain('Actualizar contraseña');
+      http.expectNone(`${API}/auth/invitation`);
+    });
+
+    it('guarda con PUT /auth/reset-password y termina en "¡Contraseña actualizada!"', async () => {
+      await abrirRecuperacion();
+      escribir('sp-password', VALIDA);
+      escribir('sp-confirm', VALIDA);
+      await fixture.whenStable();
+      boton().click();
+
+      const put = http.expectOne({ method: 'PUT', url: `${API}/auth/reset-password` });
+      expect(put.request.body).toEqual({ token: 'xyz', password: VALIDA, confirmPassword: VALIDA });
+      put.flush(null, { status: 204, statusText: 'No Content' });
+      await fixture.whenStable();
+
+      expect(texto()).toContain('¡Contraseña actualizada!');
+      expect(host.querySelector('a[href="/login"]')?.textContent).toContain('Ir a iniciar sesión');
+    });
+
+    it('410 PASSWORD_RESET_INVALID → enlace vencido, con opción de pedir otro', async () => {
+      await crear('vencido', 'recuperacion');
+      peticionRecuperacion().flush(
+        { status: 410, code: 'PASSWORD_RESET_INVALID' },
+        { status: 410, statusText: 'Gone' },
+      );
+      await fixture.whenStable();
+
+      expect(texto()).toContain('Este enlace ya no es válido');
+      expect(texto()).not.toContain('administrador');
+      expect(host.querySelector('a[href="/recuperar-contrasena"]')?.textContent).toContain(
+        'Solicitar un enlace nuevo',
+      );
+    });
+
+    it('el código de invitación no cuenta como enlace vencido en este modo', async () => {
+      await crear('xyz', 'recuperacion');
+      peticionRecuperacion().flush(
+        { code: 'INVITATION_INVALID' },
+        { status: 410, statusText: 'Gone' },
+      );
+      await fixture.whenStable();
+      expect(texto()).toContain('No pudimos verificar tu enlace');
+    });
   });
 });
 

@@ -5,11 +5,12 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MenuItem, MessageService } from 'primeng/api';
+import { Confirmation, ConfirmationService, MenuItem, MessageService } from 'primeng/api';
 
 import { environment } from '../../../environments/environment';
 import { PagedResult } from '../../core/models/paged-result.model';
 import { User, UserRequest } from '../../core/models/user.model';
+import { SessionService } from '../../core/services/session.service';
 import { UserList } from './user-list';
 import { DEBOUNCE_BUSQUEDA_MS } from './user-list.config';
 
@@ -63,8 +64,9 @@ interface UserListInterno {
   onPage(e: { first: number; rows: number }): void;
   cambiarFilasPorPagina(n: number): void;
   onBuscar(texto: string): void;
-  registrarUsuario(usuario: UserRequest): Promise<void>;
+  guardarUsuario(usuario: UserRequest): Promise<void>;
   itemsDelMenu(usuario: User): MenuItem[];
+  onEditar(usuario: User): void;
 }
 
 const SOLICITUD: UserRequest = {
@@ -201,7 +203,7 @@ describe('UserList', () => {
     const mensajes = fixture.debugElement.injector.get(MessageService);
     const add = vi.spyOn(mensajes, 'add');
 
-    const promesa = cmp.registrarUsuario(SOLICITUD);
+    const promesa = cmp.guardarUsuario(SOLICITUD);
     const post = http.expectOne({ method: 'POST', url: `${API}/users` });
     expect(post.request.body).toEqual(SOLICITUD);
     post.flush({
@@ -219,7 +221,7 @@ describe('UserList', () => {
   it('si el usuario se crea pero el correo falla, avisa que hay que reenviar la invitación', async () => {
     const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
 
-    const promesa = cmp.registrarUsuario(SOLICITUD);
+    const promesa = cmp.guardarUsuario(SOLICITUD);
     http
       .expectOne({ method: 'POST', url: `${API}/users` })
       .flush({ user: usuario(99), invitationSent: false });
@@ -234,14 +236,120 @@ describe('UserList', () => {
     await responder(peticionListado());
   });
 
-  it('"Reenviar invitación" sólo aparece para usuarios sin contraseña', () => {
+  it('menú: "Reenviar invitación" sin contraseña; "Bloquear" o "Desbloquear" según el estado', () => {
     const etiquetas = (u: User) => cmp.itemsDelMenu(u).map((i) => i.label ?? '—');
     expect(etiquetas(usuario(1, { hasPassword: false }))).toEqual([
       'Reenviar invitación',
       '—',
-      'Suspender cuenta',
+      'Bloquear usuario',
     ]);
-    expect(etiquetas(usuario(2, { hasPassword: true }))).toEqual(['Suspender cuenta']);
+    expect(etiquetas(usuario(2, { hasPassword: true }))).toEqual(['Bloquear usuario']);
+    // Bloqueado: no se le reenvía la invitación (el backend la rechaza) hasta desbloquearlo.
+    expect(etiquetas(usuario(3, { isActive: false, hasPassword: false }))).toEqual([
+      'Desbloquear usuario',
+    ]);
+  });
+
+  it('un usuario bloqueado se muestra como "Bloqueado"', async () => {
+    cmp.onPage({ first: 10, rows: 10 });
+    const req = peticionListado();
+    req.flush({ items: [usuario(11, { isActive: false })], totalCount: 11, page: 2, pageSize: 10 });
+    await fixture.whenStable();
+
+    const estado = host.querySelector('tr.user-list__row .user-list__estado');
+    expect(estado?.textContent).toContain('Bloqueado');
+    expect(estado?.classList).toContain('user-list__estado--bloqueado');
+  });
+
+  it('"Bloquear usuario" pide confirmación y, al aceptar, hace PATCH y recarga', async () => {
+    const confirm = vi
+      .spyOn(fixture.debugElement.injector.get(ConfirmationService), 'confirm')
+      .mockImplementation((c: Confirmation) => {
+        c.accept?.();
+        return fixture.debugElement.injector.get(ConfirmationService);
+      });
+    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+
+    cmp.itemsDelMenu(usuario(4)).find((i) => i.label === 'Bloquear usuario')!.command!({});
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ header: 'Bloquear usuario' }));
+
+    const patch = http.expectOne({ method: 'PATCH', url: `${API}/users/4/status` });
+    expect(patch.request.body).toEqual({ isActive: false });
+    patch.flush(usuario(4, { isActive: false }));
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'success', summary: 'Usuario bloqueado' }),
+    );
+    await responder(peticionListado());
+  });
+
+  it('"Desbloquear usuario" hace PATCH sin pedir confirmación; si falla muestra el motivo', async () => {
+    const confirm = vi.spyOn(fixture.debugElement.injector.get(ConfirmationService), 'confirm');
+    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    const desbloquear = cmp
+      .itemsDelMenu(usuario(6, { isActive: false, hasPassword: true }))
+      .find((i) => i.label === 'Desbloquear usuario')!;
+
+    desbloquear.command!({});
+    const patch = http.expectOne({ method: 'PATCH', url: `${API}/users/6/status` });
+    expect(patch.request.body).toEqual({ isActive: true });
+    patch.flush(usuario(6));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(add).toHaveBeenLastCalledWith(
+      expect.objectContaining({ severity: 'success', summary: 'Usuario desbloqueado' }),
+    );
+    await responder(peticionListado());
+
+    desbloquear.command!({});
+    http
+      .expectOne({ method: 'PATCH', url: `${API}/users/6/status` })
+      .flush(
+        { status: 404, title: 'Usuario no encontrado.' },
+        { status: 404, statusText: 'Not Found' },
+      );
+    expect(add).toHaveBeenLastCalledWith(
+      expect.objectContaining({ severity: 'error', detail: 'Usuario no encontrado.' }),
+    );
+  });
+
+  it('"Editar" abre el modal con los datos del usuario y guarda con PUT sin volver a la página 1', async () => {
+    cmp.onPage({ first: 10, rows: 10 });
+    await responder(peticionListado());
+
+    cmp.onEditar(usuario(12));
+    await fixture.whenStable();
+    expect(host.querySelector('app-register-user-modal h2')?.textContent).toContain('Editar Usuario');
+    expect(
+      host.querySelector<HTMLInputElement>('app-register-user-modal input[id$="-correo"]')?.value,
+    ).toBe('usuario12@empresa.com');
+
+    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    const promesa = cmp.guardarUsuario(SOLICITUD);
+    const put = http.expectOne({ method: 'PUT', url: `${API}/users/12` });
+    expect(put.request.body).toEqual(SOLICITUD);
+    put.flush(usuario(12, { firstName: 'Ana', lastName: 'Duarte' }));
+    await promesa;
+
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'success', summary: 'Usuario actualizado' }),
+    );
+    const recarga = peticionListado();
+    expect(recarga.request.params.get('page')).toBe('2');
+    await responder(recarga);
+  });
+
+  it('"Historial de accesos" abre el modal y pide el historial de ese usuario', async () => {
+    host.querySelectorAll<HTMLButtonElement>('.user-list__action button')[1].click();
+    // Sin whenStable aquí: esperaría a la petición pendiente del historial.
+    TestBed.tick();
+
+    const req = http.expectOne((r) => r.url === `${API}/users/1/access-history`);
+    expect(req.request.params.get('page')).toBe('1');
+    req.flush({ items: [], totalCount: 0, page: 1, pageSize: 10 });
+    await fixture.whenStable();
+
+    const modal = host.querySelector('app-access-history-modal');
+    expect(modal?.textContent).toContain('Historial de Accesos');
+    expect(modal?.textContent).toContain('Este usuario aún no ha iniciado sesión.');
   });
 
   it('"Reenviar invitación" llama al backend y notifica; si falla muestra el motivo', async () => {
@@ -272,7 +380,7 @@ describe('UserList', () => {
   it('si el POST responde 409, rechaza con el error para que el modal lo pinte en "Correo"', async () => {
     const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
 
-    const promesa = cmp.registrarUsuario(SOLICITUD);
+    const promesa = cmp.guardarUsuario(SOLICITUD);
     http
       .expectOne({ method: 'POST', url: `${API}/users` })
       .flush(
@@ -282,6 +390,16 @@ describe('UserList', () => {
 
     await expect(promesa).rejects.toMatchObject({ status: 409 });
     expect(add).not.toHaveBeenCalled();
+  });
+
+  it('el administrador conectado no puede bloquearse a sí mismo: su menú queda vacío', () => {
+    TestBed.inject(SessionService).iniciar({
+      token: 't',
+      expiresAt: '2999-01-01T00:00:00Z',
+      user: usuario(3, { roleName: 'Admin', hasPassword: true }),
+    });
+    expect(cmp.itemsDelMenu(usuario(3, { hasPassword: true }))).toEqual([]);
+    TestBed.inject(SessionService).cerrar();
   });
 
   it('los botones de solo icono llevan aria-label', () => {

@@ -1,0 +1,112 @@
+<div
+  class="register-modal__overlay"
+  (mousedown)="onOverlayMouseDown($event)"
+  (click)="onOverlayClick($event)"
+>
+  <div
+    class="register-modal access-history"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="access-history-titulo"
+    aria-describedby="access-history-subtitulo"
+    [attr.aria-busy]="cargando()"
+    pFocusTrap
+    (keydown.escape)="cerrar()"
+  >
+    <button
+      #botonCerrar
+      type="button"
+      class="register-modal__close"
+      aria-label="Cerrar"
+      (click)="cerrar()"
+    >
+      <i class="pi pi-times" aria-hidden="true"></i>
+    </button>
+
+    <header class="register-modal__header">
+      <span class="register-modal__badge" aria-hidden="true">
+        <i class="pi pi-history"></i>
+      </span>
+      <div>
+        <h2 class="register-modal__title" id="access-history-titulo">Historial de Accesos</h2>
+        <p class="register-modal__subtitle" id="access-history-subtitulo">
+          <strong class="access-history__nombre">{{ nombre() }}</strong> · {{ usuario().email }}
+        </p>
+      </div>
+    </header>
+
+    <div class="access-history__resumen">
+      <span class="register-modal__label">Inicios de sesión</span>
+      <span class="access-history__total">{{ total() }} registrados</span>
+    </div>
+
+    <div class="access-history__tabla-wrap">
+      <table class="access-history__tabla">
+        <thead>
+          <tr>
+            <th scope="col">Fecha y hora</th>
+            <th scope="col">Navegador</th>
+            <th scope="col">Dirección IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (fila of filas(); track fila.acceso.id) {
+            <tr>
+              <td>
+                <span class="access-history__fecha">{{ fila.fecha.exacta }}</span>
+                @if (fila.fecha.relativa; as relativa) {
+                  <span class="access-history__muted">{{ relativa }}</span>
+                }
+              </td>
+              <td>
+                <span class="access-history__navegador" [attr.title]="fila.acceso.userAgent">
+                  <i
+                    class="pi"
+                    [class.pi-mobile]="fila.navegador.movil"
+                    [class.pi-desktop]="!fila.navegador.movil"
+                    aria-hidden="true"
+                  ></i>
+                  {{ fila.navegador.texto }}
+                </span>
+              </td>
+              <td class="access-history__ip">{{ fila.acceso.ipAddress ?? '—' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3" class="access-history__vacio">
+                @if (errorCarga()) {
+                  No se pudo cargar el historial. Intente de nuevo en unos minutos.
+                } @else if (cargando()) {
+                  Cargando historial…
+                } @else {
+                  Este usuario aún no ha iniciado sesión.
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="register-modal__footer access-history__footer">
+      @if (total() > filasPorPagina) {
+        <p-paginator
+          class="access-history__paginador"
+          [first]="primero()"
+          [rows]="filasPorPagina"
+          [totalRecords]="total()"
+          [pageLinkSize]="3"
+          [showFirstLastIcon]="false"
+          (onPageChange)="onPagina($event)"
+        />
+      }
+      <button
+        type="button"
+        class="register-modal__btn register-modal__btn--secondary"
+        (click)="cerrar()"
+      >
+        Cerrar
+      </button>
+    </footer>
+  </div>
+</div>

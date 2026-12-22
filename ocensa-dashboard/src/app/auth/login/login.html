@@ -132,8 +132,9 @@
                   Ingrese su contraseña.
                 </p>
               }
-              <!-- TODO: enlazar al flujo de recuperación cuando exista -->
-              <button type="button" class="field__link">¿Olvidó su contraseña?</button>
+              <button type="button" class="field__link" (click)="irARecuperar()">
+                ¿Olvidó su contraseña?
+              </button>
             </div>
           </div>
 
@@ -141,6 +142,13 @@
             <input type="checkbox" formControlName="rememberTerminal" />
             <span>Recordar sesión</span>
           </label>
+
+          @if (loginError(); as mensaje) {
+            <p class="field__error form__error" id="login-error" role="alert">
+              <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+              {{ mensaje }}
+            </p>
+          }
 
           <button
             type="submit"

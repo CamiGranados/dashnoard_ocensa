@@ -26,10 +26,14 @@ export interface EstadoVista {
 }
 
 const ESTADO_ACTIVO: EstadoVista = { label: 'Activo', cssClass: 'user-list__estado--activo' };
-const ESTADO_INACTIVO: EstadoVista = { label: 'Inactivo', cssClass: 'user-list__estado--inactivo' };
+const ESTADO_BLOQUEADO: EstadoVista = {
+  label: 'Bloqueado',
+  cssClass: 'user-list__estado--bloqueado',
+};
 
+/** `User.isActive = false` es un usuario bloqueado: no puede iniciar sesión. */
 export function estadoDe(isActive: boolean): EstadoVista {
-  return isActive ? ESTADO_ACTIVO : ESTADO_INACTIVO;
+  return isActive ? ESTADO_ACTIVO : ESTADO_BLOQUEADO;
 }
 
 export const FILAS_POR_PAGINA = [10, 25, 50] as const;

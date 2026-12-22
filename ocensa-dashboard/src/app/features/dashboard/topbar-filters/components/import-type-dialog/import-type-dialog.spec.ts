@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ImportType, ImportTypeDialog } from './import-type-dialog';
+import { ImportType } from '../../../../../core/models/file-processing.model';
+import { ImportTypeDialog } from './import-type-dialog';
 
 describe('ImportTypeDialog', () => {
   let component: ImportTypeDialog;

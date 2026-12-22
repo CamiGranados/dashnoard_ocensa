@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { adminGuard, edicionDatosGuard, sesionGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   // Página por defecto: entrar a la raíz de la app lleva al login. `pathMatch: 'full'` para que
@@ -13,19 +14,37 @@ export const routes: Routes = [
   {
     path: 'crear-contrasena',
     loadComponent: () => import('./auth/set-password/set-password').then(m => m.SetPassword),
+    data: { modo: 'invitacion' },
   },
+  // Pública: "¿Olvidó su contraseña?" del login; pide el correo para enviar el enlace.
+  {
+    path: 'recuperar-contrasena',
+    loadComponent: () =>
+      import('./auth/forgot-password/forgot-password').then(m => m.ForgotPassword),
+  },
+  // Pública: enlace del correo de recuperación, ?token=... Misma vista que crear-contrasena,
+  // con otros textos y otros endpoints (ver ModoContrasena).
+  {
+    path: 'restablecer-contrasena',
+    loadComponent: () => import('./auth/set-password/set-password').then(m => m.SetPassword),
+    data: { modo: 'recuperacion' },
+  },
+  // Todo lo del Shell exige sesión; algunas vistas además piden rol (ver core/guards).
   {
     path: '',
     loadComponent: () => import('./layout/shell/shell').then(m => m.Shell),
+    canActivate: [sesionGuard],
     children: [
       {
         path: 'carga-datos',
+        canActivate: [edicionDatosGuard],
         loadComponent: () =>
           import('./features/dashboard/data-upload/data-upload').then(m => m.DataUpload),
       },
       // Directorio de cuentas: dentro del Shell (con sidebar) pero sin filtros de tanque/año/mes.
       {
         path: 'user-list',
+        canActivate: [adminGuard],
         loadComponent: () => import('./auth/user-list/user-list').then(m => m.UserList),
       },
       {

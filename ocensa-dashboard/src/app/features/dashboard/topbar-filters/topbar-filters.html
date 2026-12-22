@@ -60,9 +60,11 @@
       </div>
     </div>
 
-    <div class="topbar-actions">
-      <p-button label="Importar Datos" (onClick)="showImportTypeDialog()" icon="pi pi-upload" iconPos="left"></p-button>
-    </div>
+    @if (puedeImportar()) {
+      <div class="topbar-actions">
+        <p-button label="Importar Datos" (onClick)="showImportTypeDialog()" icon="pi pi-upload" iconPos="left"></p-button>
+      </div>
+    }
   </div>
 </div>
 

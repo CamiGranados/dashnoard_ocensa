@@ -7,7 +7,6 @@ import { Select } from 'primeng/select';
 import { Tooltip } from 'primeng/tooltip';
 import { filter, map } from 'rxjs';
 import { SessionService } from '../../core/services/session.service';
-import { UsersService } from '../../core/services/users.service';
 import { inicialesDe, inicialesDeCorreo } from '../../shared/utils/iniciales';
 
 /**
@@ -26,30 +25,23 @@ export class Topbar {
   private readonly session = inject(SessionService);
 
   protected readonly correo = this.session.correo;
+  protected readonly rol = this.session.rol;
 
-  /**
-   * Datos del usuario conectado. La sesión sólo guarda el correo, así que se buscan en el listado.
-   * TODO(auth): tomarlos de la sesión cuando el login real devuelva el usuario.
-   */
-  private readonly usuario = inject(UsersService).findByEmail(this.correo);
-
-  protected readonly rol = computed(() => this.usuario()?.roleName);
-
-  /** Del nombre si ya se conoce; si no, del correo. */
+  /** Del nombre del usuario de la sesión; si no lo trae, del correo. */
   protected readonly iniciales = computed(() => {
-    const usuario = this.usuario();
-    if (usuario) return inicialesDe(`${usuario.firstName} ${usuario.lastName}`);
-    return inicialesDeCorreo(this.correo() ?? '');
+    const usuario = this.session.usuario();
+    const nombre = `${usuario?.firstName ?? ''} ${usuario?.lastName ?? ''}`.trim();
+    return nombre ? inicialesDe(nombre) : inicialesDeCorreo(this.correo() ?? '');
   });
 
   /**
-   * Vistas del select del engranaje (`value` = ruta).
-   * TODO(auth): solo para administradores cuando la sesión traiga el rol.
+   * Vistas del select del engranaje (`value` = ruta). El listado de usuarios es solo para Admin;
+   * los límites los ven todos (Solo lectura sin editar).
    */
-  protected readonly opcionesConfiguracion = [
-    { label: 'Listado de usuarios', value: '/user-list' },
+  protected readonly opcionesConfiguracion = computed(() => [
+    ...(this.session.esAdmin() ? [{ label: 'Listado de usuarios', value: '/user-list' }] : []),
     { label: 'Límites operacionales', value: '/operational-limits' },
-  ];
+  ]);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -65,7 +57,7 @@ export class Topbar {
    */
   protected readonly opcionActual = computed(() => {
     const ruta = this.url().split(/[?#]/)[0];
-    return this.opcionesConfiguracion.find((o) => o.value === ruta)?.value ?? null;
+    return this.opcionesConfiguracion().find((o) => o.value === ruta)?.value ?? null;
   });
 
   protected logout(): void {

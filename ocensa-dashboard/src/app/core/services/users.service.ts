@@ -1,12 +1,14 @@
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Injectable, Signal, computed, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PagedResult } from '../models/paged-result.model';
 import {
   CreateUserResponse,
+  PageRequest,
   UpdateUserStatusRequest,
   User,
+  UserAccess,
   UserListRequest,
   UserRequest,
 } from '../models/user.model';
@@ -29,24 +31,6 @@ export class UsersService {
       url: this.apiUrl,
       params: toQueryParams(request()),
     }));
-  }
-
-  /**
-   * Usuario con ese correo exacto; `undefined` mientras carga, si falla o si no existe. Se apoya
-   * en `search`, que busca por "contiene", así que aquí se filtra la coincidencia exacta. Debe
-   * llamarse en un contexto de inyección, igual que `list`.
-   */
-  findByEmail(correo: () => string | null): Signal<User | undefined> {
-    const pagina = httpResource<PagedResult<User>>(() => {
-      const search = correo();
-      if (!search) return undefined;
-      return { url: this.apiUrl, params: toQueryParams({ page: 1, pageSize: 100, search }) };
-    });
-    return computed(() => {
-      const buscado = correo()?.toLowerCase();
-      if (!buscado || !pagina.hasValue()) return undefined;
-      return pagina.value().items.find((u) => u.email.toLowerCase() === buscado);
-    });
   }
 
   getById(id: number): Observable<User> {
@@ -74,10 +58,24 @@ export class UsersService {
     return this.http.put<User>(`${this.apiUrl}/${id}`, request);
   }
 
-  /** Activa o desactiva (no hay borrado físico). */
+  /**
+   * Bloquea (`false`) o desbloquea (`true`); no hay borrado físico. 400 si el administrador
+   * intenta bloquearse a sí mismo.
+   */
   updateStatus(id: number, isActive: boolean): Observable<User> {
     const body: UpdateUserStatusRequest = { isActive };
     return this.http.patch<User>(`${this.apiUrl}/${id}/status`, body);
+  }
+
+  /**
+   * Historial de inicios de sesión del usuario (más recientes primero), paginado y reactivo como
+   * `list`: llamar en un contexto de inyección.
+   */
+  accessHistory(id: () => number, request: () => PageRequest) {
+    return httpResource<PagedResult<UserAccess>>(() => ({
+      url: `${this.apiUrl}/${id()}/access-history`,
+      params: { page: request().page, pageSize: request().pageSize },
+    }));
   }
 }
 

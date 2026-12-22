@@ -5,16 +5,18 @@
     <h1 class="dashboard-title">Límites Operacionales</h1>
     <span class="header-subtitle">Rango aceptable de las variables fisicoquímicas</span>
   </div>
-  <div class="header-right">
-    <button
-      pButton
-      type="button"
-      label="Agregar variable"
-      icon="pi pi-plus"
-      class="p-button-outlined p-button-secondary user-list__add-btn"
-      (click)="modal.set({ limite: null })"
-    ></button>
-  </div>
+  @if (puedeEditar()) {
+    <div class="header-right">
+      <button
+        pButton
+        type="button"
+        label="Agregar variable"
+        icon="pi pi-plus"
+        class="p-button-outlined p-button-secondary user-list__add-btn"
+        (click)="modal.set({ limite: null })"
+      ></button>
+    </div>
+  }
 </div>
 
 @if (modal(); as abierto) {
@@ -43,7 +45,9 @@
         <th scope="col">Límite mínimo</th>
         <th scope="col">Límite máximo</th>
         <th scope="col">Última actualización</th>
-        <th scope="col" class="user-list__col-actions">Acciones</th>
+        @if (puedeEditar()) {
+          <th scope="col" class="user-list__col-actions">Acciones</th>
+        }
       </tr>
     </ng-template>
 
@@ -57,20 +61,22 @@
         <td>
           <span class="user-list__strong">{{ limite.dateRegistered | fechaRelativa }}</span>
         </td>
-        <td class="user-list__col-actions">
-          <div class="user-list__actions">
-            <p-button
-              class="user-list__action"
-              icon="pi pi-pencil"
-              [text]="true"
-              [rounded]="true"
-              [ariaLabel]="'Editar límites de ' + limite.variableName"
-              pTooltip="Editar"
-              tooltipPosition="top"
-              (onClick)="modal.set({ limite })"
-            />
-          </div>
-        </td>
+        @if (puedeEditar()) {
+          <td class="user-list__col-actions">
+            <div class="user-list__actions">
+              <p-button
+                class="user-list__action"
+                icon="pi pi-pencil"
+                [text]="true"
+                [rounded]="true"
+                [ariaLabel]="'Editar límites de ' + limite.variableName"
+                pTooltip="Editar"
+                tooltipPosition="top"
+                (onClick)="modal.set({ limite })"
+              />
+            </div>
+          </td>
+        }
       </tr>
     </ng-template>
 

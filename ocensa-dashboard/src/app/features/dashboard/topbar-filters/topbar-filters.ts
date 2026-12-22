@@ -1,4 +1,4 @@
-import { Component, signal, viewChild, OnInit, OnDestroy} from '@angular/core';
+import { Component, inject, signal, viewChild, OnInit, OnDestroy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Select } from 'primeng/select';
@@ -17,7 +17,9 @@ import { forkJoin, Subject } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import { MultiSelect } from 'primeng/multiselect';
 import { ALL_MONTHS, normalizeMonthSelection, toMonthsFilter } from './month-selection';
-import { ImportType, ImportTypeDialog } from './components/import-type-dialog/import-type-dialog';
+import { ImportTypeDialog } from './components/import-type-dialog/import-type-dialog';
+import { ImportType } from '../../../core/models/file-processing.model';
+import { SessionService } from '../../../core/services/session.service';
 
 interface FilterOption {
   label: string;
@@ -48,6 +50,8 @@ export class TopbarFilters implements OnInit, OnDestroy {
   readonly max_files = 5; // Maximum number of files allowed
   /** Paso 1 de "Importar Datos": ¿datos nuevos o actualización? */
   readonly displayImportType = signal(false);
+  /** "Importar Datos" solo para Admin y Operador (Solo lectura no carga ni actualiza). */
+  readonly puedeImportar = inject(SessionService).puedeEditarDatos;
   displayModalFiles: boolean = false;
   selectedFiles: File[] = [];
   firstFilterErrors = signal<fileError[]>([]);
@@ -284,16 +288,9 @@ export class TopbarFilters implements OnInit, OnDestroy {
   }
 
   onImportTypeSelected(tipo: ImportType): void {
-    if (tipo === 'nuevos') {
-      this.showAlertLoadedFiles();
-      return;
-    }
-    // TODO: flujo de actualización de datos (pendiente de definir).
-    this.messageService.add({
-      severity: 'info',
-      summary: 'Actualización de datos',
-      detail: 'Esta opción estará disponible próximamente.',
-    });
+    // Mismo modal de archivos para los dos tipos; data-upload envía al endpoint que corresponda.
+    this.filesStore.setImportType(tipo);
+    this.showAlertLoadedFiles();
   }
 
   showAlertLoadedFiles(): void {

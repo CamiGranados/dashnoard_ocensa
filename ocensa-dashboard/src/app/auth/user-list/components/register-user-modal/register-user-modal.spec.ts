@@ -226,6 +226,50 @@ describe('RegisterUserModal', () => {
     );
     expect(fixture.componentInstance.visible()).toBe(false);
   });
+
+  it('con [usuario] es "Editar Usuario": precarga sus datos y envía lo editado', async () => {
+    fixture.componentRef.setInput('usuario', {
+      id: 5,
+      firstName: 'Luis',
+      lastName: 'Rojas',
+      email: 'luis.rojas@ocensa.com.co',
+      companyId: 9,
+      companyName: 'Corrosión CIC',
+      roleId: 3,
+      roleName: 'Solo lectura',
+      isActive: true,
+      hasPassword: true,
+      lastAccessAt: null,
+      createdAt: '2026-11-30T15:00:00Z',
+      updatedAt: null,
+      createdBy: null,
+    });
+    await abrir();
+
+    expect(host.querySelector('h2')?.textContent).toContain('Editar Usuario');
+    expect(campo<HTMLInputElement>('nombres').value).toBe('Luis');
+    expect(campo<HTMLInputElement>('correo').value).toBe('luis.rojas@ocensa.com.co');
+    expect(campo<HTMLSelectElement>('empresa').selectedOptions[0].textContent!.trim()).toBe(
+      'Corrosión CIC',
+    );
+    expect(campo<HTMLSelectElement>('rol').selectedOptions[0].textContent!.trim()).toBe(
+      'Solo lectura',
+    );
+    expect(host.querySelector('.register-modal__btn--primary')?.textContent).toContain(
+      'Guardar Cambios',
+    );
+
+    escribir('apellidos', 'Rojas Díaz');
+    elegir('rol', 'Admin');
+    await enviar();
+    expect(hook).toHaveBeenCalledWith({
+      firstName: 'Luis',
+      lastName: 'Rojas Díaz',
+      email: 'luis.rojas@ocensa.com.co',
+      companyId: 9,
+      roleId: 1,
+    });
+  });
 });
 
 describe('reglas del registro', () => {

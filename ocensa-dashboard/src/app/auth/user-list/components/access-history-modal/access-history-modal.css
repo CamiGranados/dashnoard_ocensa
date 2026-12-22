@@ -1,0 +1,114 @@
+/* Modal "Historial de Accesos". Overlay, contenedor, header, X y botones vienen de
+   register-user-modal.css (clases register-modal__*); aquí solo lo propio de la tabla. */
+
+/* Más ancho que el de registro: la tabla tiene tres columnas */
+.register-modal.access-history {
+  max-width: 720px;
+}
+
+.access-history__nombre {
+  font-weight: 600;
+  color: var(--modal-title);
+}
+
+/* ------------------ Resumen ------------------ */
+.access-history__resumen {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.access-history__total {
+  font-size: 13px;
+  color: var(--modal-muted);
+}
+
+/* ------------------ Tabla ------------------ */
+.access-history__tabla-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--modal-soft-bg-hover);
+  border-radius: 12px;
+}
+
+.access-history__tabla {
+  width: 100%;
+  min-width: 34rem;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.access-history__tabla th {
+  padding: 10px 16px;
+  background: var(--modal-input-bg);
+  color: var(--modal-label);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.access-history__tabla td {
+  padding: 11px 16px;
+  border-top: 1px solid var(--modal-soft-bg);
+  vertical-align: middle;
+}
+
+.access-history__fecha {
+  display: block;
+  font-weight: 600;
+  color: var(--modal-input-text);
+}
+
+.access-history__muted {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--modal-muted);
+}
+
+.access-history__navegador {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--modal-label);
+}
+
+.access-history__navegador i {
+  color: var(--modal-input-icon);
+}
+
+.access-history__ip {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--modal-label);
+}
+
+.access-history__vacio {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--modal-muted);
+}
+
+/* ------------------ Pie: paginador a la izquierda, "Cerrar" a la derecha ------------------ */
+.access-history__footer {
+  align-items: center;
+  margin-top: 20px;
+}
+
+.access-history__footer > button {
+  margin-left: auto;
+}
+
+.access-history__paginador {
+  --p-paginator-background: transparent;
+  --p-paginator-padding: 0;
+}
+
+@media (max-width: 639.98px) {
+  .access-history__footer > button {
+    margin-left: 0;
+  }
+}

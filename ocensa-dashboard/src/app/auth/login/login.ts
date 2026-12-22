@@ -1,6 +1,10 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { USER_BLOCKED_CODE } from '../../core/models/auth.model';
+import { AuthService } from '../../core/services/auth.service';
 import { SessionService } from '../../core/services/session.service';
 import { correoValido } from '../../shared/validators/correo.validator';
 import { ProcessFlow } from './components/process-flow/process-flow';
@@ -8,18 +12,6 @@ import { ProcessFlow } from './components/process-flow/process-flow';
 interface TerminalOption {
   readonly value: string;
   readonly label: string;
-}
-
-/**
- * Lo que entrega el formulario al enviar. Aún no hay endpoint ni DTO de autenticación en el
- * backend: cuando exista, el DTO va en core/models (calcado de la clase C#) y la llamada en
- * un servicio de core/services.
- */
-export interface LoginPayload {
-  terminal: string;
-  username: string;
-  password: string;
-  rememberTerminal: boolean;
 }
 
 /** Catálogo provisional de estaciones del oleoducto. TODO: traerlo del backend cuando exista. */
@@ -32,9 +24,6 @@ const TERMINALS: readonly TerminalOption[] = [
   { value: 'vasconia', label: 'Estación Vasconia (Boyacá)' },
   { value: 'caucasia', label: 'Estación Caucasia (Antioquia)' },
 ];
-
-/** Latencia simulada del envío mientras no exista el servicio de autenticación. */
-const FAKE_SUBMIT_MS = 1200;
 
 /** Pantalla a la que entra el usuario tras iniciar sesión (Vista Ejecutiva). */
 const HOME_URL = '/overview';
@@ -50,12 +39,15 @@ export class Login {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
-  private pendingSubmit?: ReturnType<typeof setTimeout>;
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly terminals = TERMINALS;
 
   protected readonly showPassword = signal(false);
   protected readonly loading = signal(false);
+  /** Mensaje del último intento fallido; se borra al volver a enviar. */
+  protected readonly loginError = signal<string | null>(null);
 
   protected readonly form = this.fb.group({
     terminal: [TERMINALS[0].value, Validators.required],
@@ -65,12 +57,14 @@ export class Login {
     rememberTerminal: [false],
   });
 
-  constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.pendingSubmit));
-  }
-
   protected togglePassword(): void {
     this.showPassword.update((visible) => !visible);
+  }
+
+  /** Lleva a "¿Olvidaste tu contraseña?" con el correo ya escrito (si hay), para no repetirlo. */
+  protected irARecuperar(): void {
+    const email = this.form.controls.username.value.trim();
+    void this.router.navigate(['/recuperar-contrasena'], { state: email ? { email } : undefined });
   }
 
   protected submit(): void {
@@ -80,18 +74,34 @@ export class Login {
       return;
     }
 
-    const raw = this.form.getRawValue();
-    const payload: LoginPayload = { ...raw, username: raw.username.trim() };
+    // La terminal y "Recordar sesión" son solo de la vista: el backend no los usa.
+    const { username, password } = this.form.getRawValue();
 
     this.loading.set(true);
-    // TODO(auth): el backend aún no tiene endpoint de login, así que NO se validan las
-    // credenciales: cualquier correo/contraseña con formato válido entra. Cuando exista, llamar
-    // al servicio de autenticación y navegar al home solo si responde OK.
-    console.log('[login] payload', { ...payload, password: '••••••' });
-    this.pendingSubmit = setTimeout(() => {
-      this.session.iniciar(payload.username);
-      // Si la navegación sale bien el componente se destruye; si no, se reactiva el botón.
-      void this.router.navigateByUrl(HOME_URL).finally(() => this.loading.set(false));
-    }, FAKE_SUBMIT_MS);
+    this.loginError.set(null);
+    this.auth
+      .login({ email: username.trim(), password })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (sesion) => {
+          this.session.iniciar(sesion);
+          // Si la navegación sale bien el componente se destruye; si no, se reactiva el botón.
+          void this.router.navigateByUrl(HOME_URL).finally(() => this.loading.set(false));
+        },
+        error: (error: unknown) => {
+          this.loading.set(false);
+          this.loginError.set(mensajeDeError(error));
+        },
+      });
   }
+}
+
+function mensajeDeError(error: unknown): string {
+  const status = error instanceof HttpErrorResponse ? error.status : 0;
+  if (status === 401) return 'Correo o contraseña incorrectos.';
+  if (status === 403 && (error as HttpErrorResponse).error?.code === USER_BLOCKED_CODE) {
+    return 'Su cuenta está bloqueada. Comuníquese con el administrador de la plataforma.';
+  }
+  if (status === 429) return 'Demasiados intentos. Espere un minuto e inténtelo de nuevo.';
+  return 'No se pudo conectar con el servidor. Inténtelo de nuevo.';
 }

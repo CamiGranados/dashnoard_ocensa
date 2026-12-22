@@ -27,12 +27,18 @@
 
       <header class="register-modal__header">
         <span class="register-modal__badge" aria-hidden="true">
-          <i class="pi pi-id-card"></i>
+          <i class="pi" [class.pi-id-card]="!editando()" [class.pi-user-edit]="editando()"></i>
         </span>
         <div>
-          <h2 class="register-modal__title" [id]="idDe('titulo')">Registrar Nuevo Usuario</h2>
+          <h2 class="register-modal__title" [id]="idDe('titulo')">
+            {{ editando() ? 'Editar Usuario' : 'Registrar Nuevo Usuario' }}
+          </h2>
           <p class="register-modal__subtitle" [id]="idDe('subtitulo')">
-            Complete los datos para crear el acceso del usuario.
+            {{
+              editando()
+                ? 'Actualice los datos del usuario. Si cambia su rol, deberá volver a iniciar sesión.'
+                : 'Complete los datos para crear el acceso del usuario.'
+            }}
           </p>
         </div>
       </header>
@@ -144,6 +150,9 @@
             @if (guardando()) {
               <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
               <span>Guardando…</span>
+            } @else if (editando()) {
+              <i class="pi pi-check" aria-hidden="true"></i>
+              <span>Guardar Cambios</span>
             } @else {
               <i class="pi pi-user-plus" aria-hidden="true"></i>
               <span>Guardar Usuario</span>

@@ -207,8 +207,13 @@
     >
       <i class="pi pi-cog"></i>
       <span class="data-upload__submit-text">
-        <span>Proceder con el procesamiento de datos</span>
-        <small>Ensamble y validación</small>
+        @if (esActualizacion()) {
+          <span>Actualizar datos ya cargados</span>
+          <small>Corrige los registros existentes</small>
+        } @else {
+          <span>Proceder con el procesamiento de datos</span>
+          <small>Ensamble y validación</small>
+        }
       </span>
     </p-button>
     @if (processing()) {
@@ -405,5 +410,31 @@
 
   <ng-template #footer>
     <p-button label="Entendido, volver a cargar archivos" (onClick)="closeProcessErrorModal()" />
+  </ng-template>
+</p-dialog>
+
+<p-dialog
+  [visible]="updateResult() !== null"
+  (visibleChange)="$event || closeUpdateResult()"
+  [modal]="true"
+  [style]="{ width: '640px' }"
+  [draggable]="false"
+  [resizable]="false"
+>
+  <ng-template #header>
+    <div class="data-upload__error-modal-header data-upload__success-modal-header">
+      <i class="pi pi-check-circle"></i>
+      <span>Actualización de datos</span>
+    </div>
+  </ng-template>
+
+  @if (updateResult(); as resultado) {
+    <p-message [severity]="resultado.registrosModificados + resultado.registrosAgregados > 0 ? 'success' : 'info'" [closable]="false">
+      {{ resultado.mensaje }}
+    </p-message>
+  }
+
+  <ng-template #footer>
+    <p-button label="Ir a la Vista Ejecutiva" (onClick)="closeUpdateResult()" />
   </ng-template>
 </p-dialog>

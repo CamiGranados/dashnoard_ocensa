@@ -4,6 +4,7 @@ import {
   DOCUMENT,
   Injector,
   afterNextRender,
+  computed,
   effect,
   inject,
   input,
@@ -13,7 +14,7 @@ import {
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FocusTrap } from 'primeng/focustrap';
-import { UserRequest } from '../../../../core/models/user.model';
+import { User, UserRequest } from '../../../../core/models/user.model';
 import { correoValido } from '../../../../shared/validators/correo.validator';
 import {
   CAMPOS_TEXTO,
@@ -27,13 +28,17 @@ import {
   textoRequerido,
 } from './register-user-modal.config';
 
-const ERROR_GENERICO = 'No se pudo registrar el usuario. Intente de nuevo en unos minutos.';
+const ERROR_GENERICO = {
+  alta: 'No se pudo registrar el usuario. Intente de nuevo en unos minutos.',
+  edicion: 'No se pudieron guardar los cambios. Intente de nuevo en unos minutos.',
+} as const;
 
 let siguienteId = 0;
 
 /**
- * Modal "Registrar Nuevo Usuario". Overlay propio (no `p-dialog`) para seguir el diseño al pixel;
- * el foco lo encierra `pFocusTrap` de PrimeNG.
+ * Modal "Registrar Nuevo Usuario" y, con `[usuario]`, "Editar Usuario" (mismos campos, precargados).
+ * Overlay propio (no `p-dialog`) para seguir el diseño al pixel; el foco lo encierra `pFocusTrap`
+ * de PrimeNG.
  *
  * Se cierra con la X, "Cancelar", `Esc` o clic en el overlay (nunca mientras guarda). Al abrir
  * enfoca "Nombres"; al cerrar devuelve el foco al elemento que lo abrió.
@@ -56,6 +61,8 @@ export class RegisterUserModal {
   readonly roles = input.required<readonly OpcionSelect[]>();
   /** Empresas (`GET /Tanks/listCompanies`): value = Id de la empresa. */
   readonly empresas = input<readonly OpcionSelect[]>([]);
+  /** Usuario a editar; `null` = alta. Se lee al abrir: fijarlo antes de poner `visible` en true. */
+  readonly usuario = input<User | null>(null);
   /**
    * Guarda el usuario (datos ya normalizados). Si la promesa resuelve, el modal se cierra. Si
    * rechaza con un 400/409 del backend, cada mensaje va debajo de su campo (p.ej. correo
@@ -66,6 +73,7 @@ export class RegisterUserModal {
 
   private readonly uid = `register-user-${siguienteId++}`;
   protected readonly camposTexto = CAMPOS_TEXTO;
+  protected readonly editando = computed(() => this.usuario() !== null);
   protected readonly guardando = signal(false);
   protected readonly errorGeneral = signal<string | null>(null);
 
@@ -148,7 +156,8 @@ export class RegisterUserModal {
     const campos = ORDEN_CAMPOS.filter((c) => porCampo[c]);
 
     if (campos.length === 0) {
-      this.errorGeneral.set(error instanceof Error && error.message ? error.message : ERROR_GENERICO);
+      const generico = this.editando() ? ERROR_GENERICO.edicion : ERROR_GENERICO.alta;
+      this.errorGeneral.set(error instanceof Error && error.message ? error.message : generico);
       return;
     }
 
@@ -168,6 +177,16 @@ export class RegisterUserModal {
     this.abierto = true;
 
     this.form.reset();
+    const usuario = this.usuario();
+    if (usuario) {
+      this.form.setValue({
+        nombres: usuario.firstName,
+        apellidos: usuario.lastName,
+        correo: usuario.email,
+        empresa: usuario.companyId,
+        rol: usuario.roleId,
+      });
+    }
     this.form.enable();
     this.guardando.set(false);
     this.errorGeneral.set(null);

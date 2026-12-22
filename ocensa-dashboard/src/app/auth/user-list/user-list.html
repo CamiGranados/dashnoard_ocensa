@@ -17,12 +17,19 @@
   </div>
 </div>
 
+<p-confirmdialog [style]="{ width: '28rem' }" />
+
 <app-register-user-modal
   [(visible)]="modalRegistroVisible"
+  [usuario]="usuarioEnEdicion()"
   [roles]="opcionesRol()"
   [empresas]="opcionesEmpresa()"
-  [submitHook]="registrarUsuario"
+  [submitHook]="guardarUsuario"
 />
+
+@if (historialDe(); as usuario) {
+  <app-access-history-modal [usuario]="usuario" (closed)="historialDe.set(null)" />
+}
 
 
 <section class="panel user-list" aria-label="Directorio de usuarios">
@@ -114,14 +121,14 @@
           </span>
         </td>
 
-        <!-- Último acceso (null hasta que exista el login) -->
+        <!-- Último acceso (null = nunca ha iniciado sesión) -->
         <td>
           <span class="user-list__strong">
             {{ fila.usuario.lastAccessAt ? (fila.usuario.lastAccessAt | fechaRelativa) : 'Nunca' }}
           </span>
         </td>
 
-        <!-- Estado -->
+        <!-- Estado: Activo / Bloqueado -->
         <td>
           <p-tag
             class="user-list__estado {{ fila.estado.cssClass }}"
@@ -155,16 +162,22 @@
               tooltipPosition="top"
               (onClick)="onVerHistorial(fila.usuario)"
             />
-            <p-button
-              class="user-list__action"
-              icon="pi pi-ellipsis-v"
-              [text]="true"
-              [rounded]="true"
-              [ariaLabel]="'Más acciones para ' + fila.nombre"
-              pTooltip="Más acciones"
+            <!-- Tooltip en el span: un <button disabled> no recibe hover y lo apagaría -->
+            <span
+              class="user-list__action-wrap"
+              [pTooltip]="fila.tooltipAcciones"
               tooltipPosition="top"
-              (onClick)="abrirMenu($event, menuAcciones, fila.usuario)"
-            />
+            >
+              <p-button
+                class="user-list__action"
+                icon="pi pi-ellipsis-v"
+                [text]="true"
+                [rounded]="true"
+                [ariaLabel]="'Más acciones para ' + fila.nombre"
+                [disabled]="fila.acciones.length === 0"
+                (onClick)="abrirMenu($event, menuAcciones, fila)"
+              />
+            </span>
           </div>
         </td>
       </tr>

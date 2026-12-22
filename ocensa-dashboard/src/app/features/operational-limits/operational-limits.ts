@@ -8,6 +8,7 @@ import { Tooltip } from 'primeng/tooltip';
 import { firstValueFrom } from 'rxjs';
 import { Limit, LimitRequest } from '../../core/models/limit.model';
 import { LimitsService } from '../../core/services/limits.service';
+import { SessionService } from '../../core/services/session.service';
 import { CardHeader } from '../../shared/components/card-header/card-header';
 import { FechaRelativaPipe } from '../../shared/pipes/fecha-relativa.pipe';
 import { LimitModal } from './components/limit-modal/limit-modal';
@@ -38,6 +39,9 @@ import { LimitModal } from './components/limit-modal/limit-modal';
 export class OperationalLimits {
   private readonly limitsService = inject(LimitsService);
   private readonly messageService = inject(MessageService);
+
+  /** Agregar y editar: Admin u Operador. Solo lectura solo consulta. */
+  protected readonly puedeEditar = inject(SessionService).puedeEditarDatos;
 
   protected readonly limites = this.limitsService.list();
   protected readonly filas = computed(() => (this.limites.hasValue() ? this.limites.value() : []));

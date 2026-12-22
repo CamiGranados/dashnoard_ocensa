@@ -3,8 +3,15 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { environment } from '../../../environments/environment';
+import { LoginResponse } from '../../core/models/auth.model';
 import { Limit } from '../../core/models/limit.model';
+import { SessionService } from '../../core/services/session.service';
 import { OperationalLimits } from './operational-limits';
+
+/** Agregar y editar exigen Admin u Operador: las pruebas corren con sesión de Operador. */
+function sesion(roleName: string): LoginResponse {
+  return { token: 'abc', expiresAt: '2999-01-01T00:00:00Z', user: { roleName } } as LoginResponse;
+}
 
 const URL = `${environment.apiUrl}/limits`;
 
@@ -55,11 +62,13 @@ describe('OperationalLimits', () => {
     Array.from(host.querySelectorAll('.register-modal__error')).map((e) => e.textContent!.trim());
 
   beforeEach(async () => {
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [OperationalLimits],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
+    TestBed.inject(SessionService).iniciar(sesion('Operador'));
     fixture = TestBed.createComponent(OperationalLimits);
     host = fixture.nativeElement;
     http = TestBed.inject(HttpTestingController);
@@ -74,6 +83,15 @@ describe('OperationalLimits', () => {
     );
     expect(celdas.slice(0, 3)).toEqual(['H2S', '0', '0.5']);
     expect(host.querySelector('.user-list__footer-start')?.textContent).toContain('1-1');
+  });
+
+  it('Solo lectura ve la tabla pero no puede agregar ni editar', async () => {
+    TestBed.inject(SessionService).iniciar(sesion('Solo lectura'));
+    await fixture.whenStable();
+
+    expect(host.querySelector('.user-list__row')).not.toBeNull();
+    expect(host.textContent).not.toContain('Agregar variable');
+    expect(host.querySelector('[aria-label^="Editar límites"]')).toBeNull();
   });
 
   it('agrega una variable con POST y recarga la tabla', async () => {

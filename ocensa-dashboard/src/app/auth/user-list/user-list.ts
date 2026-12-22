@@ -9,9 +9,10 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { MenuItem, MessageService } from 'primeng/api';
+import { ConfirmationService, MenuItem, MessageService } from 'primeng/api';
 import { Avatar } from 'primeng/avatar';
 import { Button, ButtonDirective } from 'primeng/button';
+import { ConfirmDialog } from 'primeng/confirmdialog';
 import { InputText } from 'primeng/inputtext';
 import { Menu } from 'primeng/menu';
 import { Select } from 'primeng/select';
@@ -31,10 +32,12 @@ import {
 import { User, UserRequest } from '../../core/models/user.model';
 import { FiltersService } from '../../core/services/filters.service';
 import { RolesService } from '../../core/services/roles.service';
+import { SessionService } from '../../core/services/session.service';
 import { UsersService } from '../../core/services/users.service';
 import { CardHeader } from '../../shared/components/card-header/card-header';
 import { FechaRelativaPipe } from '../../shared/pipes/fecha-relativa.pipe';
 import { inicialesDe } from '../../shared/utils/iniciales';
+import { AccessHistoryModal } from './components/access-history-modal/access-history-modal';
 import { RegisterUserModal } from './components/register-user-modal/register-user-modal';
 import { OpcionSelect } from './components/register-user-modal/register-user-modal.config';
 import {
@@ -53,6 +56,10 @@ interface FilaUsuario {
   iniciales: string;
   rol: RolEstilo;
   estado: EstadoVista;
+  /** Opciones del menu "más acciones" (vacío = botón deshabilitado). */
+  acciones: MenuItem[];
+  /** Tooltip del botón "más acciones"; si está deshabilitado, explica por qué. */
+  tooltipAcciones: string;
 }
 
 /**
@@ -68,6 +75,7 @@ interface FilaUsuario {
     Avatar,
     Button,
     ButtonDirective,
+    ConfirmDialog,
     InputText,
     Menu,
     Select,
@@ -77,8 +85,9 @@ interface FilaUsuario {
     CardHeader,
     FechaRelativaPipe,
     RegisterUserModal,
+    AccessHistoryModal,
   ],
-  providers: [MessageService],
+  providers: [MessageService, ConfirmationService],
   templateUrl: './user-list.html',
   styleUrl: './user-list.css',
 })
@@ -87,6 +96,10 @@ export class UserList {
   private readonly rolesService = inject(RolesService);
   private readonly filtersService = inject(FiltersService);
   private readonly messageService = inject(MessageService);
+  private readonly confirmationService = inject(ConfirmationService);
+  private readonly session = inject(SessionService);
+  /** Id del administrador conectado: no puede bloquearse a sí mismo. */
+  private readonly miId = computed(() => this.session.usuario()?.id);
 
   // --- Búsqueda (servidor, con debounce) ---
   protected readonly busqueda = signal('');
@@ -132,12 +145,15 @@ export class UserList {
   protected readonly filas = computed<FilaUsuario[]>(() =>
     (this.pagina()?.items ?? []).map((usuario) => {
       const nombre = `${usuario.firstName} ${usuario.lastName}`;
+      const acciones = this.itemsDelMenu(usuario);
       return {
         usuario,
         nombre,
         iniciales: inicialesDe(nombre),
         rol: estiloDeRol(usuario.roleName),
         estado: estadoDe(usuario.isActive),
+        acciones,
+        tooltipAcciones: this.tooltipAcciones(usuario, acciones),
       };
     }),
   );
@@ -195,30 +211,59 @@ export class UserList {
   // --- Menú "más acciones" (una sola instancia de p-menu; las opciones dependen del usuario) ---
   protected readonly menuItems = signal<MenuItem[]>([]);
 
-  protected abrirMenu(evento: Event, menu: Menu, usuario: User): void {
-    this.menuItems.set(this.itemsDelMenu(usuario));
+  protected abrirMenu(evento: Event, menu: Menu, fila: FilaUsuario): void {
+    this.menuItems.set(fila.acciones);
     menu.toggle(evento);
   }
 
-  /** "Reenviar invitación" sólo para quien todavía no definió su contraseña. */
+  /**
+   * "Reenviar invitación" sólo para quien está activo y todavía no definió su contraseña.
+   * "Desbloquear usuario" para los bloqueados; "Bloquear usuario" para el resto, salvo uno mismo.
+   */
   protected itemsDelMenu(usuario: User): MenuItem[] {
-    const suspender: MenuItem = {
-      label: 'Suspender cuenta',
-      icon: 'pi pi-ban',
-      state: { peligro: true },
-      command: () => this.onSuspenderCuenta(usuario),
-    };
-    if (usuario.hasPassword) return [suspender];
+    const items: MenuItem[] = [];
 
-    return [
-      {
+    if (usuario.isActive && !usuario.hasPassword) {
+      items.push({
         label: 'Reenviar invitación',
         icon: 'pi pi-send',
         command: () => this.reenviarInvitacion(usuario),
-      },
-      { separator: true },
-      suspender,
-    ];
+      });
+    }
+
+    let estado: MenuItem | null = null;
+    if (!usuario.isActive) {
+      estado = {
+        label: 'Desbloquear usuario',
+        icon: 'pi pi-lock-open',
+        command: () => this.cambiarEstado(usuario, true),
+      };
+    } else if (usuario.id !== this.miId()) {
+      estado = {
+        label: 'Bloquear usuario',
+        icon: 'pi pi-lock',
+        state: { peligro: true },
+        command: () => this.onBloquear(usuario),
+      };
+    }
+
+    if (estado) {
+      if (items.length) items.push({ separator: true });
+      items.push(estado);
+    }
+    return items;
+  }
+
+  /**
+   * Hoy el menú sólo queda vacío para la cuenta propia (activa y con contraseña): no puede
+   * bloquearse y no necesita invitación. El último caso cubre cambios futuros en `itemsDelMenu`.
+   */
+  private tooltipAcciones(usuario: User, acciones: MenuItem[]): string {
+    if (acciones.length) return 'Más acciones';
+    if (usuario.id === this.miId()) {
+      return 'Sin acciones disponibles: no puede bloquear su propia cuenta';
+    }
+    return 'Sin acciones disponibles para este usuario';
   }
 
   protected reenviarInvitacion(usuario: User): void {
@@ -243,15 +288,35 @@ export class UserList {
     });
   }
 
-  // --- Alta de usuario (modal) ---
+  // --- Alta y edición de usuario (mismo modal) ---
   protected readonly modalRegistroVisible = signal(false);
+  /** Usuario que se está editando; `null` = alta. */
+  protected readonly usuarioEnEdicion = signal<User | null>(null);
 
   /**
-   * Lo llama el modal al guardar. Si el POST falla, la promesa rechaza con el `HttpErrorResponse`
-   * y el modal pinta los errores (p.ej. el 409 de correo duplicado debajo de "Correo").
-   * Si el usuario se creó pero el correo de invitación falló, se avisa para reenviarla.
+   * Lo llama el modal al guardar: alta (`POST`) o edición (`PUT`) según `usuarioEnEdicion`. Si
+   * falla, la promesa rechaza con el `HttpErrorResponse` y el modal pinta los errores (p.ej. el
+   * 409 de correo duplicado debajo de "Correo").
    */
-  protected readonly registrarUsuario = async (usuario: UserRequest): Promise<void> => {
+  protected readonly guardarUsuario = async (usuario: UserRequest): Promise<void> => {
+    const enEdicion = this.usuarioEnEdicion();
+    if (enEdicion) await this.actualizarUsuario(enEdicion.id, usuario);
+    else await this.registrarUsuario(usuario);
+  };
+
+  private async actualizarUsuario(id: number, cambios: UserRequest): Promise<void> {
+    const user = await firstValueFrom(this.usersService.update(id, cambios));
+    this.messageService.add({
+      severity: 'success',
+      summary: 'Usuario actualizado',
+      detail: `Se guardaron los cambios de ${user.firstName} ${user.lastName}.`,
+    });
+    // Se queda en la página actual: editar no cambia el orden del listado.
+    this.usuarios.reload();
+  }
+
+  /** Si el usuario se creó pero el correo de invitación falló, se avisa para reenviarla. */
+  private async registrarUsuario(usuario: UserRequest): Promise<void> {
     const { user, invitationSent } = await firstValueFrom(this.usersService.create(usuario));
     const nombre = `${user.firstName} ${user.lastName}`;
     this.messageService.add(
@@ -269,9 +334,15 @@ export class UserList {
           },
     );
     this.refrescar();
-  };
+  }
 
   onAgregarUsuario(): void {
+    this.usuarioEnEdicion.set(null);
+    this.modalRegistroVisible.set(true);
+  }
+
+  protected onEditar(usuario: User): void {
+    this.usuarioEnEdicion.set(usuario);
     this.modalRegistroVisible.set(true);
   }
 
@@ -281,17 +352,65 @@ export class UserList {
     else this.primero.set(0);
   }
 
-  // --- Acciones (placeholders) ---
+  // --- Historial de accesos (modal) ---
 
-  onEditar(usuario: User): void {
-    // TODO: abrir el formulario de edición (PUT /users/{id}).
+  /** Usuario cuyo historial se muestra; `null` = modal cerrado. */
+  protected readonly historialDe = signal<User | null>(null);
+
+  protected onVerHistorial(usuario: User): void {
+    this.historialDe.set(usuario);
   }
 
-  onVerHistorial(usuario: User): void {
-    // TODO: mostrar el historial de accesos cuando exista el login.
+  // --- Bloquear / desbloquear (PATCH /users/{id}/status) ---
+
+  /** Bloquear cierra la sesión del usuario al instante: se pide confirmación. */
+  protected onBloquear(usuario: User): void {
+    const nombre = `${usuario.firstName} ${usuario.lastName}`;
+    this.confirmationService.confirm({
+      header: 'Bloquear usuario',
+      message: `${nombre} no podrá iniciar sesión y, si está conectado, su sesión se cerrará. Podrá desbloquearlo cuando quiera.`,
+      icon: 'pi pi-lock',
+      acceptLabel: 'Bloquear',
+      rejectLabel: 'Cancelar',
+      acceptButtonProps: { severity: 'danger', icon: 'pi pi-lock' },
+      rejectButtonProps: { severity: 'secondary', text: true },
+      defaultFocus: 'reject',
+      accept: () => this.cambiarEstado(usuario, false),
+    });
   }
 
-  onSuspenderCuenta(usuario: User): void {
-    // TODO: confirmar (p-confirmDialog) y desactivar con PATCH /users/{id}/status.
+  protected cambiarEstado(usuario: User, activo: boolean): void {
+    const nombre = `${usuario.firstName} ${usuario.lastName}`;
+    this.usersService.updateStatus(usuario.id, activo).subscribe({
+      next: () => {
+        this.messageService.add(
+          activo
+            ? {
+                severity: 'success',
+                summary: 'Usuario desbloqueado',
+                detail: usuario.hasPassword
+                  ? `${nombre} ya puede volver a iniciar sesión.`
+                  : `${nombre} aún debe definir su contraseña: use «Reenviar invitación» si el enlace venció.`,
+              }
+            : {
+                severity: 'success',
+                summary: 'Usuario bloqueado',
+                detail: `${nombre} ya no puede iniciar sesión.`,
+              },
+        );
+        this.usuarios.reload();
+      },
+      error: (error: unknown) =>
+        this.messageService.add({
+          severity: 'error',
+          summary: activo ? 'No se pudo desbloquear el usuario' : 'No se pudo bloquear el usuario',
+          // 400 (p.ej. bloquearse a sí mismo) y 404 traen el motivo en `title`.
+          detail:
+            error instanceof HttpErrorResponse && typeof error.error?.title === 'string'
+              ? error.error.title
+              : 'Intente de nuevo en unos minutos.',
+          life: 8000,
+        }),
+    });
   }
 }

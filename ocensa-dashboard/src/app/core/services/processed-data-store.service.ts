@@ -1,5 +1,5 @@
 import { Injectable, signal, inject } from '@angular/core';
-import { FinalTable, FileProcessingResult } from '../models/file-processing.model';
+import { FinalTable, FileProcessingResult, ImportType, UpdateResult } from '../models/file-processing.model';
 import { Observable, tap } from 'rxjs';
 import { LastUploadService } from './last-upload.service';
 import { HttpClient } from '@angular/common/http';
@@ -18,12 +18,14 @@ export class ProcessedDataStore {
   private readonly _result = signal<FileProcessingResult | null>(null);
   readonly result = this._result.asReadonly();
 
-  fileProcessor(files: File[]): Observable<FinalTable> {
+  /** `nuevos` → `POST /LoadFile/procesar`; `actualizacion` → `POST /LoadFile/actualizar`. */
+  fileProcessor(files: File[], tipo: ImportType = 'nuevos'): Observable<FinalTable | UpdateResult> {
     const formData = new FormData();
     files.forEach(file =>{
       formData.append('archivos', file, file.name);
     });
-    return this.http.post<FinalTable>(`${this.apiUrl}/LoadFile/procesar/`, formData).pipe(
+    const endpoint = tipo === 'actualizacion' ? 'actualizar' : 'procesar';
+    return this.http.post<FinalTable | UpdateResult>(`${this.apiUrl}/LoadFile/${endpoint}`, formData).pipe(
       // el backend registra el cargue en esta llamada: refresca "Última actualización" del header
       tap(() => this.lastUpload.reload()),
     );

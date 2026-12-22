@@ -318,13 +318,9 @@
   background: var(--color-success);
 }
 
-.user-list__estado--inactivo {
-  background: var(--color-line-soft);
-  color: var(--color-gray-dark);
-}
-
-.user-list__estado--inactivo .user-list__estado-dot {
-  background: var(--color-gray-mid);
+.user-list__estado--bloqueado {
+  background: var(--color-danger-light);
+  color: var(--color-danger);
 }
 
 /* --- Acciones: p-button text/rounded en gris --- */
@@ -351,6 +347,16 @@
   box-shadow:
     0 0 0 1px var(--color-info-border),
     var(--shadow-sm);
+}
+
+/* Envuelve "más acciones" para que su tooltip funcione también deshabilitado */
+.user-list__action-wrap {
+  display: inline-flex;
+}
+
+/* El botón deshabilitado deja pasar el puntero al span (que lleva el tooltip) */
+.user-list__action ::ng-deep .p-button:disabled {
+  pointer-events: none;
 }
 
 .user-list__action ::ng-deep .p-button:focus-visible {

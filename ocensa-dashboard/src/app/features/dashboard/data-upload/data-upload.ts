@@ -19,7 +19,7 @@ import { Message } from 'primeng/message';
 import * as XLSX from 'xlsx';
 import { FilesStore } from '../../../core/services/file-store.service';
 import { ProcessedDataStore } from '../../../core/services/processed-data-store.service';
-import { FileProcessingError } from '../../../core/models/file-processing.model';
+import { FileProcessingError, UpdateResult } from '../../../core/models/file-processing.model';
 import { BiocideControlService } from '../../../core/services/biocide-control.service';
 import { BiocideEfficacyService } from '../../../core/services/biocide-efficacy.service';
 import { MicrobiologyService } from '../../../core/services/microbiology.service';
@@ -92,6 +92,10 @@ export class DataUpload {
   ];
 
   readonly files = this.filesStore.validFiles;
+  /** "Datos nuevos" → procesar; "Actualización de datos" → actualizar (lo elige import-type-dialog). */
+  readonly esActualizacion = computed(() => this.filesStore.importType() === 'actualizacion');
+  /** Resultado de una actualización correcta: se muestra antes de volver a la Vista Ejecutiva. */
+  readonly updateResult = signal<UpdateResult | null>(null);
   readonly datasets = signal<FileDataset[]>([]);
   readonly parsing = signal(false);
   readonly processing = signal(false);
@@ -294,11 +298,13 @@ export class DataUpload {
   async proceed(): Promise<void> {
     this.processing.set(true);
     try {
-      this.processedDataStore.fileProcessor(this.files()).subscribe({
+      this.processedDataStore.fileProcessor(this.files(), this.filesStore.importType()).subscribe({
         next: (data) => {
-          const resultado = data
-          console.log(resultado)
           this.resources.forEach((resource) => resource.reload());
+          if (this.esActualizacion()) {
+            this.updateResult.set(data as UpdateResult);
+            return;
+          }
           this.router.navigate(['/overview']);
         },
         error: (err) => {
@@ -324,6 +330,11 @@ export class DataUpload {
     } catch (err) {
       this.processing.set(false);
     }
+  }
+
+  closeUpdateResult(): void {
+    this.updateResult.set(null);
+    this.router.navigate(['/overview']);
   }
 
   closeProcessErrorModal(): void {

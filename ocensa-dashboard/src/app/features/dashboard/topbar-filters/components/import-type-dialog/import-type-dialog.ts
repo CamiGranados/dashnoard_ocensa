@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, model, output, signal } from '@angular/core';
 import { DialogModule } from 'primeng/dialog';
-
-/** Tipo de carga elegido antes de abrir el modal de archivos. */
-export type ImportType = 'nuevos' | 'actualizacion';
+import { ImportType } from '../../../../../core/models/file-processing.model';
 
 interface ImportTypeOption {
   value: ImportType;
