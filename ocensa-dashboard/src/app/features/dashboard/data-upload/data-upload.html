@@ -1,41 +1,95 @@
-<section #filesSection class="data-upload__panel">
+<section class="data-upload__panel">
   <div class="data-upload__panel-header">
     <div>
-      <h2 class="data-upload__panel-title">1.Archivos seleccionados</h2>
-      <p class="data-upload__panel-subtitle">
-        Revise los archivos detectados. Puede agregar o quitar archivos antes de continuar.
-      </p>
+      @if (enRevision()) {
+        <h2 class="data-upload__panel-title">1. Solicitud de actualización</h2>
+        <p class="data-upload__panel-subtitle">
+          Revise el archivo que envió el operador. Los cambios solo se aplican si aprueba la solicitud.
+        </p>
+      } @else {
+        <h2 class="data-upload__panel-title">1. Archivo seleccionado</h2>
+        <p class="data-upload__panel-subtitle">
+          Revise el archivo detectado. Puede cambiarlo o quitarlo antes de continuar.
+        </p>
+      }
     </div>
 
-    <div class="data-upload__panel-actions">
-      <input #fileInput type="file" accept=".xlsx" multiple hidden (change)="onFilesPicked($event)" />
-      <p-button
-        class="btn-navy-outline"
-        label="Agregar más archivos"
-        icon="pi pi-plus"
-        [outlined]="true"
-        (onClick)="addFiles(fileInput)"
-      />
-      <p-button
-        class="btn-gray-outline"
-        label="Quitar todos"
-        [outlined]="true"
-        [disabled]="datasets().length === 0"
-        (onClick)="clearFiles()"
-      />
-    </div>
+    @if (!enRevision()) {
+      <div class="data-upload__panel-actions">
+        <input #fileInput type="file" accept=".xlsx" hidden (change)="onFilePicked($event)" />
+        <p-button
+          class="btn-navy-outline"
+          [label]="datasets().length ? 'Cambiar archivo' : 'Seleccionar archivo'"
+          [icon]="datasets().length ? 'pi pi-refresh' : 'pi pi-plus'"
+          [outlined]="true"
+          (onClick)="chooseFile(fileInput)"
+        />
+        <p-button
+          class="btn-gray-outline"
+          label="Quitar archivo"
+          [outlined]="true"
+          [disabled]="datasets().length === 0"
+          (onClick)="clearFiles()"
+        />
+      </div>
+    }
   </div>
+
+  @if (enRevision()) {
+    @if (errorSolicitud()) {
+      <p-message severity="error" [closable]="false">
+        No se pudo cargar la solicitud. Puede que ya no exista o que no tenga permiso para verla.
+      </p-message>
+    } @else if (solicitud(); as s) {
+      <dl class="review-info">
+        <div class="review-info__item">
+          <dt>Enviada por</dt>
+          <dd>{{ s.requestedByName }} · {{ s.requestedByEmail }}</dd>
+        </div>
+        <div class="review-info__item">
+          <dt>Fecha</dt>
+          <dd>{{ s.requestedAt | fechaRelativa }}</dd>
+        </div>
+        <div class="review-info__item">
+          <dt>Cambios</dt>
+          <dd>{{ s.summary }}</dd>
+        </div>
+        <div class="review-info__item">
+          <dt>Estado</dt>
+          <dd>
+            <span
+              class="review-info__status"
+              [class.review-info__status--pending]="s.status === 'Pendiente'"
+              [class.review-info__status--approved]="s.status === 'Aprobada'"
+              [class.review-info__status--rejected]="s.status === 'Rechazada'"
+              >{{ s.status }}</span
+            >
+          </dd>
+        </div>
+      </dl>
+      @if (s.status !== 'Pendiente') {
+        <p-message severity="info" [closable]="false">
+          {{ s.status }} por {{ s.reviewedByName ?? 'un administrador' }} ({{ s.reviewedAt | fechaRelativa }}).
+          @if (s.reviewComment) {
+            {{ s.reviewComment }}
+          }
+        </p-message>
+      }
+    }
+  }
 
   @if (parsing()) {
     <div class="data-upload__parsing-overlay">
       <app-spinner size="140px" />
-      <p class="data-upload__parsing-text">Leyendo archivos…</p>
+      <p class="data-upload__parsing-text">Leyendo archivo…</p>
     </div>
   } @else if (datasets().length === 0) {
-    <div class="data-upload__empty">
-      <i class="pi pi-inbox"></i>
-      <p>No hay archivos cargados. Usa <strong>"Importar Datos"</strong> en la barra superior o "Agregar más archivos".</p>
-    </div>
+    @if (!enRevision()) {
+      <div class="data-upload__empty">
+        <i class="pi pi-inbox"></i>
+        <p>No hay archivo cargado. Usa <strong>"Importar Datos"</strong> en la barra superior o "Seleccionar archivo".</p>
+      </div>
+    }
   } @else {
     <div class="data-upload__files-grid">
       @for (dataset of datasets(); track dataset.id) {
@@ -54,9 +108,11 @@
             [class.file-card__status--warn]="dataset.status === 'empty'"
             [class.file-card__status--error]="dataset.status === 'error'"
           ></i>
-          <button type="button" class="file-card__remove" (click)="removeFile(dataset.id)" aria-label="Quitar archivo">
-            <i class="pi pi-times"></i>
-          </button>
+          @if (!enRevision()) {
+            <button type="button" class="file-card__remove" (click)="clearFiles()" aria-label="Quitar archivo">
+              <i class="pi pi-times"></i>
+            </button>
+          }
         </div>
       }
     </div>
@@ -65,21 +121,101 @@
       <span class="data-upload__summary-badge">
         <i class="pi" [class.pi-check]="errorCount() === 0" [class.pi-exclamation-triangle]="errorCount() > 0"></i>
       </span>
-      {{ okCount() }} de {{ datasets().length }} archivos leídos correctamente
       @if (errorCount() > 0) {
-        · {{ errorCount() }} con errores
+        El archivo no se pudo leer correctamente
+      } @else {
+        Archivo leído correctamente
       }
     </p>
   }
 </section>
 
+@if (enRevision() && pendiente()) {
+  <section class="data-upload__panel">
+    <div class="data-upload__panel-header">
+      <div>
+        <h2 class="data-upload__panel-title">2. Cambios que se aplicarían (antes → después)</h2>
+        <p class="data-upload__panel-subtitle">
+          Solo las celdas que cambian frente a los datos guardados hoy. Al aprobar se aplica exactamente esto.
+        </p>
+      </div>
+      @if (cambios(); as diff) {
+        <span class="changes__count">{{ diff.total }} cambio(s)</span>
+      }
+    </div>
+
+    @if (cargandoCambios()) {
+      <div class="changes__state">
+        <app-spinner size="36px" />
+        <span>Calculando cambios…</span>
+      </div>
+    } @else if (errorCambios(); as error) {
+      <p-message severity="error" [closable]="false">
+        {{ error }} Si la aprueba, fallará igual: puede rechazarla.
+      </p-message>
+    } @else if (cambios(); as diff) {
+      @if (diff.total === 0) {
+        <p-message severity="info" [closable]="false">
+          El archivo no cambia ningún dato frente a lo que hay hoy en la base de datos.
+        </p-message>
+      } @else {
+        @if (diff.total > diff.cambios.length) {
+          <p class="changes__note">
+            Se muestran los primeros {{ diff.cambios.length }} de {{ diff.total }} cambios.
+          </p>
+        }
+        <p-table
+          class="changes__table"
+          [value]="diff.cambios"
+          [paginator]="diff.cambios.length > 10"
+          [rows]="10"
+          [rowsPerPageOptions]="[10, 25, 50]"
+          [scrollable]="true"
+          [tableStyle]="{ 'min-width': '52rem' }"
+        >
+          <ng-template pTemplate="header">
+            <tr>
+              <th>Tanque</th>
+              <th>Fecha</th>
+              <th>Origen</th>
+              <th>Punto</th>
+              <th>Campo</th>
+              <th>Antes</th>
+              <th>Después</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-cambio>
+            <tr>
+              <td>{{ cambio.tanque }}</td>
+              <td>{{ cambio.fecha }}</td>
+              <td>{{ cambio.origen }}</td>
+              <td>{{ cambio.punto || '—' }}</td>
+              <td>{{ cambio.campo }}</td>
+              <td class="changes__before">
+                @if (cambio.agregado) {
+                  <span class="changes__tag">Nuevo</span>
+                } @else {
+                  {{ cambio.antes ?? '(vacío)' }}
+                }
+              </td>
+              <td class="changes__after">{{ cambio.despues ?? '(vacío)' }}</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      }
+    }
+  </section>
+}
+
 @if (datasets().length > 0) {
   <section class="data-upload__panel">
     <div class="data-upload__panel-header">
       <div>
-        <h2 class="data-upload__panel-title">2. Vista preliminar de los archivos</h2>
+        <h2 class="data-upload__panel-title">
+          {{ enRevision() && pendiente() ? '3.' : '2.' }} Vista preliminar del archivo
+        </h2>
         <p class="data-upload__panel-subtitle">
-          Se muestra una vista preliminar de los primeros registros de cada archivo.
+          Se muestra una vista preliminar de los primeros registros del archivo.
         </p>
       </div>
 
@@ -166,8 +302,8 @@
       <div class="note-box note-box--error">
         <i class="pi pi-times-circle note-box__icon"></i>
         <div>
-          <strong>Errores de lectura</strong>
-          <p>{{ errorCount() }} archivo(s) no se pudieron leer correctamente. Quítelos o reemplácelos antes de continuar.</p>
+          <strong>Error de lectura</strong>
+          <p>El archivo no se pudo leer correctamente. Quítelo o reemplácelo antes de continuar.</p>
         </div>
       </div>
     } @else if (datasets().length > 0) {
@@ -175,7 +311,17 @@
         <i class="pi pi-info-circle note-box__icon"></i>
         <div>
           <strong>Validación</strong>
-          <p>Todos los archivos se leyeron correctamente y las columnas requeridas fueron detectadas.</p>
+          <p>El archivo se leyó correctamente y las columnas requeridas fueron detectadas.</p>
+        </div>
+      </div>
+    }
+
+    @if (requiereAprobacion() && !enRevision()) {
+      <div class="note-box note-box--info">
+        <i class="pi pi-shield note-box__icon"></i>
+        <div>
+          <strong>Requiere aprobación</strong>
+          <p>Los cambios no se aplican de inmediato: un administrador debe revisar y aprobar la solicitud. Recibirá un aviso en la campana cuando la revisen.</p>
         </div>
       </div>
     }
@@ -186,7 +332,7 @@
         <strong>Recomendaciones</strong>
         <ul>
           <li>Verifique que las fechas y unidades sean consistentes.</li>
-          <li>Si algún dato no es correcto, puede eliminar el archivo y cargar una nueva versión.</li>
+          <li>Si algún dato no es correcto, puede quitar el archivo y cargar una nueva versión.</li>
         </ul>
       </div>
     </div>
@@ -195,31 +341,56 @@
   <div class="data-upload__actions">
     <p-button
       class="btn-navy-outline"
-      label="Cancelar"
+      [label]="enRevision() ? 'Volver' : 'Cancelar'"
       [outlined]="true"
       [disabled]="processing()"
       (onClick)="cancel()"
     />
-    <p-button
-      class="data-upload__submit"
-      [disabled]="datasets().length === 0 || errorCount() > 0 || parsing() || processing()"
-      (onClick)="proceed()"
-    >
-      <i class="pi pi-cog"></i>
-      <span class="data-upload__submit-text">
-        @if (esActualizacion()) {
-          <span>Actualizar datos ya cargados</span>
+    @if (enRevision()) {
+      <p-button
+        class="btn-gray-outline"
+        label="Rechazar"
+        icon="pi pi-times"
+        [outlined]="true"
+        [disabled]="!pendiente() || processing()"
+        (onClick)="abrirRechazo()"
+      />
+      <p-button
+        class="data-upload__submit"
+        [disabled]="!pendiente() || datasets().length === 0 || errorCount() > 0 || parsing() || processing()"
+        (onClick)="aprobar()"
+      >
+        <i class="pi pi-check"></i>
+        <span class="data-upload__submit-text">
+          <span>Aprobar y aplicar cambios</span>
           <small>Corrige los registros existentes</small>
-        } @else {
-          <span>Proceder con el procesamiento de datos</span>
-          <small>Ensamble y validación</small>
-        }
-      </span>
-    </p-button>
+        </span>
+      </p-button>
+    } @else {
+      <p-button
+        class="data-upload__submit"
+        [disabled]="datasets().length === 0 || errorCount() > 0 || parsing() || processing()"
+        (onClick)="proceed()"
+      >
+        <i class="pi" [class.pi-send]="requiereAprobacion()" [class.pi-cog]="!requiereAprobacion()"></i>
+        <span class="data-upload__submit-text">
+          @if (requiereAprobacion()) {
+            <span>Enviar para aprobación</span>
+            <small>Un administrador revisará los cambios</small>
+          } @else if (esActualizacion()) {
+            <span>Actualizar datos ya cargados</span>
+            <small>Corrige los registros existentes</small>
+          } @else {
+            <span>Proceder con el procesamiento de datos</span>
+            <small>Ensamble y validación</small>
+          }
+        </span>
+      </p-button>
+    }
     @if (processing()) {
       <div class="data-upload__processing-box">
         <app-spinner size="28px" />
-        <span>Procesando archivos en el servidor…</span>
+        <span>Procesando en el servidor…</span>
       </div>
     }
   </div>
@@ -276,95 +447,6 @@
 </p-dialog>
 
 <p-dialog
-  [visible]="maxFilesModalVisible()"
-  (visibleChange)="maxFilesModalVisible.set($event)"
-  [modal]="true"
-  [closable]="false"
-  [draggable]="false"
-  [resizable]="false"
-  [dismissableMask]="true"
-  styleClass="limit-modal"
-  [style]="{ width: '500px', 'max-width': 'calc(100vw - 32px)' }"
-  aria-labelledby="limit-modal-title"
->
-  <ng-template #header>
-    <div class="limit-modal__header">
-      <span class="limit-modal__icon"><i class="pi pi-exclamation-triangle"></i></span>
-      <div class="limit-modal__heading">
-        <span id="limit-modal-title" class="limit-modal__title">Límite de archivos alcanzado</span>
-        <span class="limit-modal__subtitle">Capacidad de carga por lote técnico completada</span>
-      </div>
-      <button
-        type="button"
-        class="limit-modal__close"
-        aria-label="Cerrar"
-        (click)="maxFilesModalVisible.set(false)"
-      >
-        <i class="pi pi-times"></i>
-      </button>
-    </div>
-  </ng-template>
-
-  <div class="limit-modal__body">
-    <p class="limit-modal__text">
-      Solo se permite un máximo de <strong>{{ maxFiles }} archivos</strong> por lote analítico
-      simultáneo. Los archivos adicionales no fueron agregados al sistema.
-    </p>
-
-    <div class="limit-modal__usage">
-      <div class="limit-modal__usage-row">
-        <span class="limit-modal__usage-label">Estado del almacenamiento del lote</span>
-        <span class="limit-modal__usage-badge">
-          {{ acceptedNames().length }} de {{ maxFiles }} archivos ({{ limitUsagePercent() }}%)
-        </span>
-      </div>
-      <div
-        class="limit-modal__bar"
-        role="progressbar"
-        [attr.aria-valuenow]="limitUsagePercent()"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        [style.--used.%]="limitUsagePercent()"
-        [style.--prev.%]="limitPreviousPercent()"
-      ></div>
-    </div>
-  </div>
-
-  <div class="limit-modal__audit">
-    <h3 class="limit-modal__audit-title">Auditoría del intento de carga</h3>
-    <ul class="limit-modal__audit-list">
-      @for (row of limitAuditRows(); track $index) {
-        <li class="limit-modal__row" [class.limit-modal__row--rejected]="row.rejected">
-          <span class="limit-modal__dot"></span>
-          <span class="limit-modal__file" [title]="row.name">{{ $index + 1 }}. {{ row.name }}</span>
-          <span class="limit-modal__tag">{{ row.rejected ? 'Excluido' : 'Aceptado' }}</span>
-        </li>
-      }
-    </ul>
-    <p class="limit-modal__note">
-      <i class="pi pi-info-circle"></i>
-      Quite alguno de los archivos existentes en la tabla si desea reemplazarlo por uno distinto.
-    </p>
-  </div>
-
-  <ng-template #footer>
-    <div class="limit-modal__footer">
-      <button type="button" class="limit-modal__btn limit-modal__btn--secondary" (click)="manageFiles()">
-        Gestionar archivos existentes
-      </button>
-      <button
-        type="button"
-        class="limit-modal__btn limit-modal__btn--primary"
-        autofocus
-        (click)="maxFilesModalVisible.set(false)"
-      >
-        Entendido <i class="pi pi-check"></i>
-      </button>
-    </div>
-  </ng-template>
-</p-dialog>
-
-<p-dialog
   [visible]="processErrorModalVisible()"
   (visibleChange)="processErrorModalVisible.set($event)"
   [modal]="true"
@@ -376,7 +458,7 @@
   <ng-template #header>
     <div class="data-upload__error-modal-header">
       <i class="pi pi-times-circle"></i>
-      <span>No se pudo procesar los archivos</span>
+      <span>{{ enRevision() ? 'No se pudo resolver la solicitud' : 'No se pudo procesar el archivo' }}</span>
     </div>
   </ng-template>
 
@@ -403,19 +485,54 @@
       </ul>
     }
 
-    <p class="data-upload__error-hint">
-      Corrija o reemplace los archivos indicados y vuelva a intentarlo.
-    </p>
+    @if (!enRevision()) {
+      <p class="data-upload__error-hint">
+        Corrija o reemplace el archivo indicado y vuelva a intentarlo.
+      </p>
+    }
   }
 
   <ng-template #footer>
-    <p-button label="Entendido, volver a cargar archivos" (onClick)="closeProcessErrorModal()" />
+    <p-button
+      [label]="enRevision() ? 'Entendido' : 'Entendido, volver a cargar el archivo'"
+      (onClick)="closeProcessErrorModal()"
+    />
   </ng-template>
 </p-dialog>
 
 <p-dialog
-  [visible]="updateResult() !== null"
-  (visibleChange)="$event || closeUpdateResult()"
+  [visible]="rechazoVisible()"
+  (visibleChange)="rechazoVisible.set($event)"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  header="Rechazar solicitud"
+  [style]="{ width: '480px', 'max-width': 'calc(100vw - 32px)' }"
+>
+  <p class="reject-dialog__text">Los datos no se modificarán. Puede indicar el motivo (opcional).</p>
+  <label for="du-motivo" class="reject-dialog__label">Motivo</label>
+  <textarea
+    id="du-motivo"
+    class="reject-dialog__input"
+    rows="3"
+    maxlength="500"
+    [(ngModel)]="motivoRechazo"
+  ></textarea>
+
+  <ng-template #footer>
+    <p-button label="Cancelar" [text]="true" [disabled]="processing()" (onClick)="rechazoVisible.set(false)" />
+    <p-button
+      label="Rechazar solicitud"
+      severity="danger"
+      [loading]="processing()"
+      (onClick)="confirmarRechazo()"
+    />
+  </ng-template>
+</p-dialog>
+
+<p-dialog
+  [visible]="resultado() !== null"
+  (visibleChange)="$event || closeResultado()"
   [modal]="true"
   [style]="{ width: '640px' }"
   [draggable]="false"
@@ -424,17 +541,17 @@
   <ng-template #header>
     <div class="data-upload__error-modal-header data-upload__success-modal-header">
       <i class="pi pi-check-circle"></i>
-      <span>Actualización de datos</span>
+      <span>{{ resultado()?.titulo }}</span>
     </div>
   </ng-template>
 
-  @if (updateResult(); as resultado) {
-    <p-message [severity]="resultado.registrosModificados + resultado.registrosAgregados > 0 ? 'success' : 'info'" [closable]="false">
-      {{ resultado.mensaje }}
+  @if (resultado(); as final) {
+    <p-message [severity]="final.severidad" [closable]="false">
+      {{ final.mensaje }}
     </p-message>
   }
 
   <ng-template #footer>
-    <p-button label="Ir a la Vista Ejecutiva" (onClick)="closeUpdateResult()" />
+    <p-button label="Ir a la Vista Ejecutiva" (onClick)="closeResultado()" />
   </ng-template>
 </p-dialog>

@@ -5,12 +5,16 @@
 export type ImportType = 'nuevos' | 'actualizacion';
 
 /**
- * Respuesta 200 de `POST /LoadFile/actualizar`. Un día del archivo que no exista en la BD da 422
- * (`FileProcessingError`, un error por día) y no se guarda nada.
+ * Respuesta de `POST /LoadFile/actualizar` (y de aprobar una solicitud). Un día del archivo que no
+ * exista en la BD da 422 (`FileProcessingError`, un error por día) y no se guarda nada.
+ * Si la envía un Operador no se aplica: 202 con `pendienteAprobacion` y los conteos de lo que
+ * cambiaría, hasta que un Admin apruebe la solicitud.
  */
 export interface UpdateResult {
   exito: true;
   mensaje: string;
+  pendienteAprobacion?: true;
+  solicitudId?: number;
   totalFilas: number;
   diasRevisados: number;
   registrosModificados: number;

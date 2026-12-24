@@ -12,6 +12,64 @@
   }
 
   <div class="topbar__actions">
+    @if (recibeAvisos()) {
+      <span class="topbar__bell">
+        <p-button
+          icon="pi pi-bell"
+          [text]="true"
+          [ariaLabel]="ariaCampana()"
+          pTooltip="Notificaciones"
+          tooltipPosition="bottom"
+          (onClick)="panel.toggle($event)"
+        />
+        @if (sinLeer() > 0) {
+          <span class="topbar__badge" aria-hidden="true">{{ etiquetaSinLeer() }}</span>
+        }
+      </span>
+
+      <p-popover #panel styleClass="notifications-panel" (onShow)="onPanelAbierto()">
+        <div class="notifications" role="region" aria-label="Notificaciones">
+          <header class="notifications__header">
+            <span class="notifications__title">Notificaciones</span>
+            @if (sinLeer() > 0) {
+              <span class="notifications__count">{{ sinLeer() }} sin leer</span>
+            }
+          </header>
+
+          @if (avisos().length === 0) {
+            <p class="notifications__empty">No tienes notificaciones.</p>
+          } @else {
+            <ul class="notifications__list">
+              @for (aviso of avisos(); track aviso.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="notifications__item"
+                    [class.notifications__item--unread]="!aviso.readAt"
+                    (click)="abrirAviso(aviso, panel)"
+                  >
+                    <span class="notifications__message">{{ aviso.message }}</span>
+                    <span class="notifications__meta">
+                      {{ aviso.createdAt | fechaRelativa }}
+                      @if (aviso.requestStatus; as estado) {
+                        <span
+                          class="notifications__status"
+                          [class.notifications__status--pending]="estado === 'Pendiente'"
+                          [class.notifications__status--approved]="estado === 'Aprobada'"
+                          [class.notifications__status--rejected]="estado === 'Rechazada'"
+                          >{{ estado }}</span
+                        >
+                      }
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </p-popover>
+    }
+
     <p-select
       class="topbar__settings"
       panelStyleClass="settings-panel"
@@ -19,13 +77,23 @@
       [options]="opcionesConfiguracion()"
       optionLabel="label"
       optionValue="value"
+      optionDisabled="disabled"
       [ngModel]="opcionActual()"
       (ngModelChange)="goTo($event)"
       ariaLabel="Configuración"
       tooltip="Configuración"
       tooltipPosition="bottom"
       appendTo="body"
-    />
+    >
+      <ng-template #item let-opcion>
+        <span class="settings-option">
+          {{ opcion.label }}
+          @if (opcion.disabled) {
+            <small class="settings-option__aviso">No tienes acceso a esta sección</small>
+          }
+        </span>
+      </ng-template>
+    </p-select>
 
     <p-button
       icon="pi pi-sign-out"

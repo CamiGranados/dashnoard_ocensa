@@ -6,7 +6,7 @@ import { SessionService } from '../services/session.service';
 export const sesionGuard: CanActivateFn = () =>
   inject(SessionService).vigente() || inject(Router).parseUrl('/login');
 
-/** Solo administradores (listado de usuarios); los demás vuelven a la Vista Ejecutiva. */
+/** Solo administradores (usuarios y límites operacionales); los demás vuelven a la Vista Ejecutiva. */
 export const adminGuard: CanActivateFn = () =>
   inject(SessionService).esAdmin() || inject(Router).parseUrl('/overview');
 

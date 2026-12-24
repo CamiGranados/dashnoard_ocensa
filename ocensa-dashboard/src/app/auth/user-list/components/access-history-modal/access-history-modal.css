@@ -1,7 +1,7 @@
-/* Modal "Historial de Accesos". Overlay, contenedor, header, X y botones vienen de
+/* Modal "Último Acceso". Overlay, contenedor, header, X y botones vienen de
    register-user-modal.css (clases register-modal__*); aquí solo lo propio de la tabla. */
 
-/* Más ancho que el de registro: la tabla tiene tres columnas */
+/* Más ancho que el de registro, para la tabla */
 .register-modal.access-history {
   max-width: 720px;
 }
@@ -78,12 +78,6 @@
 
 .access-history__navegador i {
   color: var(--modal-input-icon);
-}
-
-.access-history__ip {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--modal-label);
 }
 
 .access-history__vacio {

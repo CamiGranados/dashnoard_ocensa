@@ -40,8 +40,8 @@ export class OperationalLimits {
   private readonly limitsService = inject(LimitsService);
   private readonly messageService = inject(MessageService);
 
-  /** Agregar y editar: Admin u Operador. Solo lectura solo consulta. */
-  protected readonly puedeEditar = inject(SessionService).puedeEditarDatos;
+  /** Agregar y editar: solo Admin (la ruta ya tiene `adminGuard`; el backend responde 403). */
+  protected readonly puedeEditar = inject(SessionService).esAdmin;
 
   protected readonly limites = this.limitsService.list();
   protected readonly filas = computed(() => (this.limites.hasValue() ? this.limites.value() : []));

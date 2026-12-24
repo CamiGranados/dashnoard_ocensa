@@ -8,7 +8,7 @@ import { Limit } from '../../core/models/limit.model';
 import { SessionService } from '../../core/services/session.service';
 import { OperationalLimits } from './operational-limits';
 
-/** Agregar y editar exigen Admin u Operador: las pruebas corren con sesión de Operador. */
+/** Agregar y editar exigen Admin: las pruebas corren con sesión de Admin. */
 function sesion(roleName: string): LoginResponse {
   return { token: 'abc', expiresAt: '2999-01-01T00:00:00Z', user: { roleName } } as LoginResponse;
 }
@@ -68,7 +68,7 @@ describe('OperationalLimits', () => {
       providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
-    TestBed.inject(SessionService).iniciar(sesion('Operador'));
+    TestBed.inject(SessionService).iniciar(sesion('Admin'));
     fixture = TestBed.createComponent(OperationalLimits);
     host = fixture.nativeElement;
     http = TestBed.inject(HttpTestingController);
@@ -85,8 +85,8 @@ describe('OperationalLimits', () => {
     expect(host.querySelector('.user-list__footer-start')?.textContent).toContain('1-1');
   });
 
-  it('Solo lectura ve la tabla pero no puede agregar ni editar', async () => {
-    TestBed.inject(SessionService).iniciar(sesion('Solo lectura'));
+  it('sin rol Admin no muestra agregar ni editar', async () => {
+    TestBed.inject(SessionService).iniciar(sesion('Operador'));
     await fixture.whenStable();
 
     expect(host.querySelector('.user-list__row')).not.toBeNull();

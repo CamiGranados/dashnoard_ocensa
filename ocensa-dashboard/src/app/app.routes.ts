@@ -47,8 +47,10 @@ export const routes: Routes = [
         canActivate: [adminGuard],
         loadComponent: () => import('./auth/user-list/user-list').then(m => m.UserList),
       },
+      // Configuración de límites: solo Admin (los demás ven la opción deshabilitada en el engranaje).
       {
         path: 'operational-limits',
+        canActivate: [adminGuard],
         loadComponent: () =>
           import('./features/operational-limits/operational-limits').then(m => m.OperationalLimits),
       },

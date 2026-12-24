@@ -19,9 +19,9 @@ export class SessionService {
   readonly rol = computed(() => this.usuario()?.roleName ?? null);
   readonly token = computed(() => this._sesion()?.token ?? null);
 
-  /** Ve y gestiona usuarios. */
+  /** Ve y gestiona usuarios y configura los límites operacionales. */
   readonly esAdmin = computed(() => this.rol() === ROLES.admin);
-  /** Carga y actualiza datos y edita límites (Admin u Operador; no Solo lectura). */
+  /** Carga y actualiza datos (Admin u Operador; no Solo lectura). */
   readonly puedeEditarDatos = computed(
     () => this.rol() === ROLES.admin || this.rol() === ROLES.operador,
   );

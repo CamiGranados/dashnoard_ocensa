@@ -1,31 +1,36 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
-  ElementRef,
   computed,
   effect,
   inject,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Message } from 'primeng/message';
+import { firstValueFrom, map } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { FilesStore } from '../../../core/services/file-store.service';
 import { ProcessedDataStore } from '../../../core/services/processed-data-store.service';
 import { FileProcessingError, UpdateResult } from '../../../core/models/file-processing.model';
+import { DataChangeDiff, DataChangeRequest } from '../../../core/models/data-change-request.model';
 import { BiocideControlService } from '../../../core/services/biocide-control.service';
 import { BiocideEfficacyService } from '../../../core/services/biocide-efficacy.service';
+import { DataChangeRequestsService } from '../../../core/services/data-change-requests.service';
 import { MicrobiologyService } from '../../../core/services/microbiology.service';
+import { NotificationsService } from '../../../core/services/notifications.service';
 import { OverviewService } from '../../../core/services/overview.service';
 import { PhysicochemistryService } from '../../../core/services/physicochemistry.service';
+import { SessionService } from '../../../core/services/session.service';
 import { ThpsReviewService } from '../../../core/services/thps-review.service';
+import { FechaRelativaPipe } from '../../../shared/pipes/fecha-relativa.pipe';
 import { Spinner } from '../../../shared/components/spinner/spinner';
 import {
   PreviewColumn,
@@ -54,6 +59,13 @@ interface RowsOption {
   value: number;
 }
 
+/** Diálogo de cierre: actualización aplicada, solicitud enviada, aprobada o rechazada. */
+interface ResultadoFinal {
+  titulo: string;
+  mensaje: string;
+  severidad: 'success' | 'info';
+}
+
 const CATEGORY_RULES: { pattern: RegExp; label: string }[] = [
   { pattern: /microbiolog/i, label: 'Microbiología' },
   { pattern: /fisicoqu[ií]m/i, label: 'Fisicoquímica' },
@@ -63,6 +75,8 @@ const CATEGORY_RULES: { pattern: RegExp; label: string }[] = [
 
 const DATA_SHEET_RE = /^datos$/i;
 
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 function categoryFromFileName(fileName: string): string {
   return CATEGORY_RULES.find((rule) => rule.pattern.test(fileName))?.label ?? 'Archivo';
 }
@@ -71,16 +85,27 @@ function datasetId(file: File): string {
   return `${file.name}__${file.size}__${file.lastModified}`;
 }
 
+/**
+ * Vista previa de la carga (un solo archivo) y envío al backend. Dos modos:
+ * - Normal: el archivo elegido en "Importar Datos" (`FilesStore`). La "Actualización de datos" de
+ *   un Operador no se aplica: se envía para que un Admin la apruebe.
+ * - Revisión (`?solicitud=ID`, desde la campana del Admin): el archivo de esa solicitud, con
+ *   "Aprobar y aplicar cambios" y "Rechazar".
+ */
 @Component({
   selector: 'app-data-upload',
-  imports: [FormsModule, Button, Select, TableModule, Message, Spinner, DialogModule],
+  imports: [FormsModule, Button, Select, TableModule, Message, Spinner, DialogModule, FechaRelativaPipe],
   templateUrl: './data-upload.html',
   styleUrl: './data-upload.css',
 })
 export class DataUpload {
   private readonly filesStore = inject(FilesStore);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly processedDataStore = inject(ProcessedDataStore);
+  private readonly solicitudes = inject(DataChangeRequestsService);
+  private readonly notificaciones = inject(NotificationsService);
+  private readonly session = inject(SessionService);
   // Servicios con httpResource en root: conservan la última respuesta, hay que recargarlos.
   private readonly resources = [
     inject(OverviewService).summary,
@@ -94,30 +119,33 @@ export class DataUpload {
   readonly files = this.filesStore.validFiles;
   /** "Datos nuevos" → procesar; "Actualización de datos" → actualizar (lo elige import-type-dialog). */
   readonly esActualizacion = computed(() => this.filesStore.importType() === 'actualizacion');
-  /** Resultado de una actualización correcta: se muestra antes de volver a la Vista Ejecutiva. */
-  readonly updateResult = signal<UpdateResult | null>(null);
+  /** La actualización de un Operador no se aplica: queda pendiente de que un Admin la apruebe. */
+  readonly requiereAprobacion = computed(() => this.esActualizacion() && !this.session.esAdmin());
+  /** Mensaje final (antes de volver a la Vista Ejecutiva). */
+  readonly resultado = signal<ResultadoFinal | null>(null);
   readonly datasets = signal<FileDataset[]>([]);
   readonly parsing = signal(false);
   readonly processing = signal(false);
-  readonly maxFiles = 5;
-  readonly maxFilesModalVisible = signal(false);
-  readonly acceptedNames = signal<string[]>([]);
-  readonly rejectedNames = signal<string[]>([]);
-  private readonly filesSection = viewChild<ElementRef<HTMLElement>>('filesSection');
-
-  readonly limitUsagePercent = computed(() =>
-    Math.round((Math.min(this.acceptedNames().length, this.maxFiles) / this.maxFiles) * 100),
-  );
-  /** Porcentaje del relleno verde: todo menos el último archivo, que se pinta ámbar. */
-  readonly limitPreviousPercent = computed(() =>
-    Math.max(0, ((this.acceptedNames().length - 1) / this.maxFiles) * 100),
-  );
-  readonly limitAuditRows = computed(() => [
-    ...this.acceptedNames().map((name) => ({ name, rejected: false })),
-    ...this.rejectedNames().map((name) => ({ name, rejected: true })),
-  ]);
   readonly processErrorModalVisible = signal(false);
   readonly processError = signal<FileProcessingError | null>(null);
+
+  // --- Revisión de una solicitud (Admin) ---
+
+  readonly solicitudId = toSignal(
+    this.route.queryParamMap.pipe(map((params) => Number(params.get('solicitud')) || null)),
+    { initialValue: null },
+  );
+  readonly enRevision = computed(() => this.solicitudId() !== null);
+  readonly solicitud = signal<DataChangeRequest | null>(null);
+  readonly errorSolicitud = signal(false);
+  readonly pendiente = computed(() => this.solicitud()?.status === 'Pendiente');
+  /** "Antes → después" frente a los datos de hoy (solo mientras esté pendiente). */
+  readonly cambios = signal<DataChangeDiff | null>(null);
+  readonly cargandoCambios = signal(false);
+  /** Motivo por el que no se pudieron calcular (p. ej. 422: el archivo ya no se puede aplicar). */
+  readonly errorCambios = signal<string | null>(null);
+  readonly rechazoVisible = signal(false);
+  motivoRechazo = '';
 
   readonly rowsOptions: RowsOption[] = [
     { label: '10', value: 10 },
@@ -137,6 +165,11 @@ export class DataUpload {
 
   constructor() {
     effect(() => {
+      const id = this.solicitudId();
+      if (id !== null) {
+        untracked(() => this.cargarSolicitud(id));
+        return;
+      }
       const files = this.files();
       untracked(() => this.parseFiles(files));
     });
@@ -155,6 +188,45 @@ export class DataUpload {
     } finally {
       this.parsing.set(false);
     }
+  }
+
+  /** Datos de la solicitud y su Excel; el Excel pasa por la misma vista previa que una carga. */
+  private async cargarSolicitud(id: number): Promise<void> {
+    this.solicitud.set(null);
+    this.errorSolicitud.set(false);
+    this.cambios.set(null);
+    this.errorCambios.set(null);
+    this.datasets.set([]);
+    this.parsing.set(true);
+    try {
+      const [solicitud, contenido] = await Promise.all([
+        firstValueFrom(this.solicitudes.get(id)),
+        firstValueFrom(this.solicitudes.archivo(id)),
+      ]);
+      this.solicitud.set(solicitud);
+      if (solicitud.status === 'Pendiente') this.cargarCambios(id);
+      const archivo = new File([contenido], solicitud.fileName, { type: XLSX_MIME });
+      this.datasets.set([await this.parseFile(archivo)]);
+    } catch {
+      this.errorSolicitud.set(true);
+    } finally {
+      this.parsing.set(false);
+    }
+  }
+
+  private cargarCambios(id: number): void {
+    this.cargandoCambios.set(true);
+    this.solicitudes.cambios(id).subscribe({
+      next: (cambios) => {
+        this.cambios.set(cambios);
+        this.cargandoCambios.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        const body = err.error as Partial<FileProcessingError> | null | undefined;
+        this.errorCambios.set(body?.mensaje ?? 'No se pudieron calcular los cambios de la solicitud.');
+        this.cargandoCambios.set(false);
+      },
+    });
   }
 
   private async parseFile(file: File): Promise<FileDataset> {
@@ -242,53 +314,19 @@ export class DataUpload {
     if (!visible) this.detailDataset.set(null);
   }
 
-  removeFile(id: string): void {
-    this.filesStore.setFiles(this.files().filter((file) => datasetId(file) !== id));
-  }
-
   clearFiles(): void {
     this.filesStore.clear();
   }
 
-  addFiles(input: HTMLInputElement): void {
+  chooseFile(input: HTMLInputElement): void {
     input.value = '';
     input.click();
   }
 
-  onFilesPicked(event: Event): void {
-    const picked = (event.target as HTMLInputElement).files;
-    if (!picked?.length) return;
-
-    const current = this.files();
-    const seen = new Set(current.map((file) => datasetId(file)));
-    const merged = [...current];
-
-    const rejected: string[] = [];
-
-    for (const file of Array.from(picked)) {
-      const id = datasetId(file);
-      if (seen.has(id)) continue;
-      if (merged.length >= this.maxFiles) {
-        rejected.push(file.name);
-        continue;
-      }
-      seen.add(id);
-      merged.push(file);
-    }
-
-    this.filesStore.setFiles(merged);
-
-    if (rejected.length) {
-      this.acceptedNames.set(merged.map((file) => file.name));
-      this.rejectedNames.set(rejected);
-      this.maxFilesModalVisible.set(true);
-    }
-  }
-
-  manageFiles(): void {
-    this.maxFilesModalVisible.set(false);
-    const target = this.filesSection()?.nativeElement;
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  /** Un solo archivo por carga: el elegido reemplaza al actual. */
+  onFilePicked(event: Event): void {
+    const archivo = (event.target as HTMLInputElement).files?.[0];
+    if (archivo) this.filesStore.setFiles([archivo]);
   }
 
   cancel(): void {
@@ -300,28 +338,28 @@ export class DataUpload {
     try {
       this.processedDataStore.fileProcessor(this.files(), this.filesStore.importType()).subscribe({
         next: (data) => {
-          this.resources.forEach((resource) => resource.reload());
           if (this.esActualizacion()) {
-            this.updateResult.set(data as UpdateResult);
+            const actualizacion = data as UpdateResult;
+            const pendiente = actualizacion.pendienteAprobacion === true;
+            if (!pendiente) this.resources.forEach((resource) => resource.reload());
+            const huboCambios =
+              actualizacion.registrosModificados + actualizacion.registrosAgregados > 0;
+            this.resultado.set({
+              titulo: pendiente ? 'Solicitud enviada' : 'Actualización de datos',
+              mensaje: actualizacion.mensaje,
+              severidad: !pendiente && huboCambios ? 'success' : 'info',
+            });
             return;
           }
+          this.resources.forEach((resource) => resource.reload());
           this.router.navigate(['/overview']);
         },
         error: (err) => {
-          console.log(err)
-          // Capturar el error del backend
-          const httpError = err as HttpErrorResponse;
-          const body = httpError.error as FileProcessingError | undefined;
-
-          this.processError.set({
-            exito: false,
-            mensaje:
-              body?.mensaje ??
-              'Archivo no válido. Por favor, verifique el contenido de los datos y asegúrese de que cumpla con el formato esperado.',
-            errores: body?.errores ?? [],
-          });
           this.processing.set(false);
-          this.processErrorModalVisible.set(true);
+          this.mostrarError(
+            err,
+            'Archivo no válido. Por favor, verifique el contenido de los datos y asegúrese de que cumpla con el formato esperado.',
+          );
         },
         complete: () => {
           this.processing.set(false);
@@ -332,8 +370,81 @@ export class DataUpload {
     }
   }
 
-  closeUpdateResult(): void {
-    this.updateResult.set(null);
+  /** Aplica la solicitud. Si falla (422, 409...) se muestra el motivo y sigue como estaba. */
+  aprobar(): void {
+    const id = this.solicitudId();
+    if (id === null) return;
+
+    this.processing.set(true);
+    this.solicitudes.aprobar(id).subscribe({
+      next: (resultado) => {
+        this.processing.set(false);
+        this.resources.forEach((resource) => resource.reload());
+        this.notificaciones.bandeja.reload();
+        this.resultado.set({ titulo: 'Solicitud aprobada', mensaje: resultado.mensaje, severidad: 'success' });
+      },
+      error: (err) => {
+        this.processing.set(false);
+        this.mostrarError(err, 'No se pudo aplicar la solicitud. Intente de nuevo en unos minutos.');
+        this.recargarSiYaResuelta(err, id);
+      },
+    });
+  }
+
+  abrirRechazo(): void {
+    this.motivoRechazo = '';
+    this.rechazoVisible.set(true);
+  }
+
+  confirmarRechazo(): void {
+    const id = this.solicitudId();
+    if (id === null) return;
+
+    this.processing.set(true);
+    this.solicitudes.rechazar(id, this.motivoRechazo.trim() || null).subscribe({
+      next: (respuesta) => {
+        this.processing.set(false);
+        this.rechazoVisible.set(false);
+        this.notificaciones.bandeja.reload();
+        this.resultado.set({ titulo: 'Solicitud rechazada', mensaje: respuesta.mensaje, severidad: 'info' });
+      },
+      error: (err) => {
+        this.processing.set(false);
+        this.rechazoVisible.set(false);
+        this.mostrarError(err, 'No se pudo rechazar la solicitud. Intente de nuevo en unos minutos.');
+        this.recargarSiYaResuelta(err, id);
+      },
+    });
+  }
+
+  /** 409: otro Admin la resolvió; se muestra su estado actual (y ya no hay cambios por revisar). */
+  private recargarSiYaResuelta(err: unknown, id: number): void {
+    if ((err as HttpErrorResponse).status !== 409) return;
+    this.solicitudes.get(id).subscribe({
+      next: (solicitud) => {
+        this.solicitud.set(solicitud);
+        this.cambios.set(null);
+        this.errorCambios.set(null);
+      },
+    });
+  }
+
+  /** Errores de LoadFile traen `mensaje`/`errores`; los de solicitudes, ProblemDetails (`title`). */
+  private mostrarError(err: unknown, porDefecto: string): void {
+    const body = (err as HttpErrorResponse).error as
+      | (Partial<FileProcessingError> & { title?: string })
+      | null
+      | undefined;
+    this.processError.set({
+      exito: false,
+      mensaje: body?.mensaje ?? body?.title ?? porDefecto,
+      errores: body?.errores ?? [],
+    });
+    this.processErrorModalVisible.set(true);
+  }
+
+  closeResultado(): void {
+    this.resultado.set(null);
     this.router.navigate(['/overview']);
   }
 

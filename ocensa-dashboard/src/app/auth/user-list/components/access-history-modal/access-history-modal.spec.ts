@@ -74,22 +74,22 @@ describe('AccessHistoryModal', () => {
     peticion().flush({ items: [], totalCount: 0, page: 1, pageSize: 10 });
     const dialogo = host.querySelector('[role="dialog"]')!;
     expect(dialogo.getAttribute('aria-modal')).toBe('true');
-    expect(dialogo.textContent).toContain('Historial de Accesos');
+    expect(dialogo.textContent).toContain('Último Acceso');
     expect(dialogo.textContent).toContain('Luis Rojas');
     expect(dialogo.textContent).toContain('luis.rojas@ocensa.com.co');
   });
 
-  it('pide la página 1 y pinta navegador e IP de cada acceso', async () => {
+  it('pide la página 1 y pinta el navegador de cada acceso, sin la IP', async () => {
     const req = peticion();
     expect(req.request.params.get('page')).toBe('1');
     expect(req.request.params.get('pageSize')).toBe('10');
-    req.flush({ items: [acceso(2), acceso(1, { ipAddress: null })], totalCount: 2, page: 1, pageSize: 10 });
+    req.flush({ items: [acceso(2), acceso(1)], totalCount: 2, page: 1, pageSize: 10 });
     await fixture.whenStable();
 
     expect(filas().length).toBe(2);
     expect(filas()[0].textContent).toContain('Chrome · Windows');
-    expect(filas()[0].textContent).toContain('10.0.0.5');
-    expect(filas()[1].textContent).toContain('—');
+    expect(host.textContent).not.toContain('10.0.0.5');
+    expect(host.textContent).not.toContain('Dirección IP');
     expect(host.querySelector('.access-history__total')?.textContent).toContain('2 registrados');
     // Con una sola página no hay paginador.
     expect(host.querySelector('p-paginator')).toBeNull();
@@ -107,7 +107,7 @@ describe('AccessHistoryModal', () => {
     peticion().flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     expect(host.querySelector('.access-history__vacio')?.textContent).toContain(
-      'No se pudo cargar el historial',
+      'No se pudo cargar el último acceso',
     );
   });
 

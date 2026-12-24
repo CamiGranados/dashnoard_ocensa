@@ -1,31 +1,41 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
 import { Button } from 'primeng/button';
+import { Popover } from 'primeng/popover';
 import { Select } from 'primeng/select';
 import { Tooltip } from 'primeng/tooltip';
 import { filter, map } from 'rxjs';
+import { AppNotification } from '../../core/models/notification.model';
+import { NotificationsService } from '../../core/services/notifications.service';
 import { SessionService } from '../../core/services/session.service';
+import { FechaRelativaPipe } from '../../shared/pipes/fecha-relativa.pipe';
 import { inicialesDe, inicialesDeCorreo } from '../../shared/utils/iniciales';
 
+/** Cada cuánto se vuelve a preguntar por notificaciones nuevas. */
+const REFRESCO_NOTIFICACIONES_MS = 60_000;
+
 /**
- * Barra superior del Shell: usuario conectado, menú de ajustes (engranaje) y cerrar sesión.
- * Se renderiza una sola vez, en `layout/shell`.
+ * Barra superior del Shell: usuario conectado, campana de notificaciones (Admin y Operador), menú
+ * de ajustes (engranaje) y cerrar sesión. Se renderiza una sola vez, en `layout/shell`.
  */
 @Component({
   selector: 'app-topbar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, Button, Select, Tooltip],
+  imports: [FormsModule, Button, Popover, Select, Tooltip, FechaRelativaPipe],
   templateUrl: './topbar.html',
   styleUrl: './topbar.css',
 })
 export class Topbar {
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
+  private readonly notificaciones = inject(NotificationsService);
 
   protected readonly correo = this.session.correo;
   protected readonly rol = this.session.rol;
+  /** Admin: solicitudes por revisar. Operador: resultado de las suyas. Solo lectura no recibe. */
+  protected readonly recibeAvisos = this.session.puedeEditarDatos;
 
   /** Del nombre del usuario de la sesión; si no lo trae, del correo. */
   protected readonly iniciales = computed(() => {
@@ -35,13 +45,30 @@ export class Topbar {
   });
 
   /**
-   * Vistas del select del engranaje (`value` = ruta). El listado de usuarios es solo para Admin;
-   * los límites los ven todos (Solo lectura sin editar).
+   * Vistas del select del engranaje (`value` = ruta). Las dos son solo para Admin: el listado de
+   * usuarios ni se ofrece a los demás; los límites sí, pero deshabilitados y con el aviso
+   * "No tienes acceso a esta sección" (la ruta además tiene `adminGuard`).
    */
-  protected readonly opcionesConfiguracion = computed(() => [
-    ...(this.session.esAdmin() ? [{ label: 'Listado de usuarios', value: '/user-list' }] : []),
-    { label: 'Límites operacionales', value: '/operational-limits' },
-  ]);
+  protected readonly opcionesConfiguracion = computed(() => {
+    const admin = this.session.esAdmin();
+    return [
+      ...(admin ? [{ label: 'Listado de usuarios', value: '/user-list', disabled: false }] : []),
+      { label: 'Límites operacionales', value: '/operational-limits', disabled: !admin },
+    ];
+  });
+
+  // --- Notificaciones (campana) ---
+
+  private readonly bandeja = computed(() =>
+    this.notificaciones.bandeja.hasValue() ? this.notificaciones.bandeja.value() : undefined,
+  );
+  protected readonly sinLeer = computed(() => this.bandeja()?.unreadCount ?? 0);
+  protected readonly avisos = computed(() => this.bandeja()?.items ?? []);
+  /** "9+" para que el número no ensanche la burbuja. */
+  protected readonly etiquetaSinLeer = computed(() => (this.sinLeer() > 9 ? '9+' : `${this.sinLeer()}`));
+  protected readonly ariaCampana = computed(() =>
+    this.sinLeer() ? `Notificaciones, ${this.sinLeer()} sin leer` : 'Notificaciones',
+  );
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -59,6 +86,36 @@ export class Topbar {
     const ruta = this.url().split(/[?#]/)[0];
     return this.opcionesConfiguracion().find((o) => o.value === ruta)?.value ?? null;
   });
+
+  constructor() {
+    const intervalo = setInterval(() => {
+      if (this.recibeAvisos()) this.notificaciones.bandeja.reload();
+    }, REFRESCO_NOTIFICACIONES_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(intervalo));
+  }
+
+  /** Al abrir el panel se piden de nuevo: no hay que esperar al siguiente minuto. */
+  protected onPanelAbierto(): void {
+    this.notificaciones.bandeja.reload();
+  }
+
+  /**
+   * Marca el aviso como leído. Al Admin además le abre la solicitud en la vista de carga, en modo
+   * revisión; el Operador solo lee el resultado (la revisión es solo para Admin).
+   */
+  protected abrirAviso(aviso: AppNotification, panel: Popover): void {
+    if (!aviso.readAt) {
+      this.notificaciones.markAsRead(aviso.id).subscribe({
+        next: () => this.notificaciones.bandeja.reload(),
+      });
+    }
+    if (this.session.esAdmin() && aviso.dataChangeRequestId != null) {
+      panel.hide();
+      void this.router.navigate(['/carga-datos'], {
+        queryParams: { solicitud: aviso.dataChangeRequestId },
+      });
+    }
+  }
 
   protected logout(): void {
     this.session.cerrar();

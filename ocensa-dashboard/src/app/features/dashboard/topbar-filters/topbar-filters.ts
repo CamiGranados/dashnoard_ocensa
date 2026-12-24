@@ -47,7 +47,7 @@ export interface Tank {
 export class TopbarFilters implements OnInit, OnDestroy {
   excelUpload = viewChild.required<FileUpload>('excelUpload');
 
-  readonly max_files = 5; // Maximum number of files allowed
+  readonly max_files = 1; // Un solo archivo por carga
   /** Paso 1 de "Importar Datos": ¿datos nuevos o actualización? */
   readonly displayImportType = signal(false);
   /** "Importar Datos" solo para Admin y Operador (Solo lectura no carga ni actualiza). */
@@ -156,7 +156,7 @@ export class TopbarFilters implements OnInit, OnDestroy {
       this.messageService.add({
         severity: 'warn',
         summary: 'Límite de archivos',
-        detail: `Solo se permiten ${this.max_files} archivos. Los archivos adicionales fueron descartados.`
+        detail: 'Solo se permite un archivo por carga. Los demás fueron descartados.'
       });
     }
   }

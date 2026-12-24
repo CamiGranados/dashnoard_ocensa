@@ -28,7 +28,7 @@
         <i class="pi pi-history"></i>
       </span>
       <div>
-        <h2 class="register-modal__title" id="access-history-titulo">Historial de Accesos</h2>
+        <h2 class="register-modal__title" id="access-history-titulo">Último Acceso</h2>
         <p class="register-modal__subtitle" id="access-history-subtitulo">
           <strong class="access-history__nombre">{{ nombre() }}</strong> · {{ usuario().email }}
         </p>
@@ -46,7 +46,6 @@
           <tr>
             <th scope="col">Fecha y hora</th>
             <th scope="col">Navegador</th>
-            <th scope="col">Dirección IP</th>
           </tr>
         </thead>
         <tbody>
@@ -69,15 +68,14 @@
                   {{ fila.navegador.texto }}
                 </span>
               </td>
-              <td class="access-history__ip">{{ fila.acceso.ipAddress ?? '—' }}</td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="3" class="access-history__vacio">
+              <td colspan="2" class="access-history__vacio">
                 @if (errorCarga()) {
-                  No se pudo cargar el historial. Intente de nuevo en unos minutos.
+                  No se pudo cargar el último acceso. Intente de nuevo en unos minutos.
                 } @else if (cargando()) {
-                  Cargando historial…
+                  Cargando…
                 } @else {
                   Este usuario aún no ha iniciado sesión.
                 }

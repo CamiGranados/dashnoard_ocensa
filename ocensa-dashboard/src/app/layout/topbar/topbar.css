@@ -1,5 +1,6 @@
-/* Barra superior: mismo diseño que el header del proyecto de cupones (sin notificaciones).
-   Colores en styles.css; el panel del select del engranaje va en <body>, sus estilos también allí. */
+/* Barra superior: mismo diseño que el header del proyecto de cupones.
+   Colores en styles.css; el panel del select del engranaje y el de notificaciones van en <body>,
+   sus estilos también allí. */
 
 .topbar {
   height: 56px;
@@ -76,6 +77,30 @@
   border-radius: 10px;
   background: var(--color-white) !important;
   color: var(--color-accent) !important;
+}
+
+/* Campana: mismo botón que los otros dos; la burbuja de "sin leer" va encima de su esquina */
+.topbar__bell {
+  position: relative;
+  display: inline-flex;
+}
+
+.topbar__badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border: 2px solid var(--color-white);
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: var(--color-white);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  pointer-events: none;
 }
 
 /* PrimeNG fija .pi en 1rem: el tamaño va en el ícono, no en el botón */

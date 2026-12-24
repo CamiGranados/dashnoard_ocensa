@@ -34,7 +34,7 @@ interface FilaAcceso {
 }
 
 /**
- * Modal "Historial de Accesos": inicios de sesión de un usuario, del más reciente al más antiguo
+ * Modal "Último Acceso": inicios de sesión de un usuario, del más reciente al más antiguo
  * (`GET /users/{id}/access-history`, paginado en el servidor). Mismo diseño que el modal de
  * registro (comparte su CSS). El padre lo crea al abrir (`@if`) y lo destruye al cerrar.
  */

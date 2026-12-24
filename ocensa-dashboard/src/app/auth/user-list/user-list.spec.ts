@@ -337,7 +337,7 @@ describe('UserList', () => {
     await responder(recarga);
   });
 
-  it('"Historial de accesos" abre el modal y pide el historial de ese usuario', async () => {
+  it('"Último acceso" abre el modal y pide los accesos de ese usuario', async () => {
     host.querySelectorAll<HTMLButtonElement>('.user-list__action button')[1].click();
     // Sin whenStable aquí: esperaría a la petición pendiente del historial.
     TestBed.tick();
@@ -348,7 +348,7 @@ describe('UserList', () => {
     await fixture.whenStable();
 
     const modal = host.querySelector('app-access-history-modal');
-    expect(modal?.textContent).toContain('Historial de Accesos');
+    expect(modal?.textContent).toContain('Último Acceso');
     expect(modal?.textContent).toContain('Este usuario aún no ha iniciado sesión.');
   });
 
