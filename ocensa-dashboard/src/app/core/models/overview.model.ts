@@ -179,6 +179,7 @@ export interface TankSummaryEjecutado {
 // los arreglos) -> MonthlyInjectionDetail[]. Todos los `decimal` en bls/Gls/ppm se muestran
 // con 2 decimales (ver numOrDash en overview.ts); `bache` es texto crudo.
 export interface MonthlyInjectionDetail {
+  fechaAnalisis: string; // DateOnly ISO: 'yyyy-MM-dd' (Fecha_Análisis del Excel)
   fechaInyeccion: string; // DateOnly ISO: 'yyyy-MM-dd'
   fwvEstimadoBls: number | null;
   gsvBls: number | null;
@@ -193,6 +194,7 @@ export interface MonthlyInjectionDetail {
   // microbiology-timeline.transform.ts). Valor CRUDO tal cual lo entrega el backend: a
   // diferencia de microbiology-bache.transform.ts, aquí NO se agrupa por ciclo de bache.
   bache: string | null;
+  puntosMuestreo: string[]; // 'DO' | 'DC'; vacío si el registro no lo traía
 }
 
 export interface OverviewResponse {

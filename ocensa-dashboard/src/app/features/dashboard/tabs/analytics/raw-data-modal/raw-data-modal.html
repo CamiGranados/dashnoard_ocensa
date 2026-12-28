@@ -1,0 +1,51 @@
+<p-dialog
+  header="Datos crudos por grupo microbiológico (Planctónicas)"
+  [visible]="true"
+  (visibleChange)="closed.emit()"
+  [modal]="true"
+  [dismissableMask]="true"
+  [draggable]="false"
+  [baseZIndex]="2000"
+  [style]="{ width: 'min(820px, 94vw)' }"
+>
+  @if (review.isLoading()) {
+    <p class="raw-data__estado">Cargando datos…</p>
+  } @else if (review.error()) {
+    <p class="raw-data__estado">No se pudieron cargar los datos. Intente de nuevo.</p>
+  } @else if (filas().length) {
+    <div class="raw-data__wrap" tabindex="0" role="region" aria-label="Datos crudos">
+      <table class="raw-data__tabla">
+        <thead>
+          <tr>
+            <th scope="col">Fecha</th>
+            <th scope="col">Tipo de muestreo</th>
+            <th scope="col">Punto</th>
+            <th scope="col">BSR <span>(bact/ml)</span></th>
+            <th scope="col">BPA <span>(bact/ml)</span></th>
+            <th scope="col">BHT <span>(bact/ml)</span></th>
+            <th scope="col">BAnT <span>(bact/ml)</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (fila of filas(); track $index) {
+            <tr>
+              <td>{{ fila.fecha }}</td>
+              <td>{{ fila.tipo }}</td>
+              <td>{{ fila.punto || '—' }}</td>
+              <td>{{ fila.bsr ?? '—' }}</td>
+              <td>{{ fila.bpa ?? '—' }}</td>
+              <td>{{ fila.bht ?? '—' }}</td>
+              <td>{{ fila.bant ?? '—' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="raw-data__nota">
+      {{ filas().length }} registros (Prebache, Postbache y Seguimiento), los mismos que cuenta la
+      tabla de eficacia.
+    </p>
+  } @else {
+    <p class="raw-data__estado">Sin registros para los filtros seleccionados.</p>
+  }
+</p-dialog>

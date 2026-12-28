@@ -539,6 +539,7 @@
         <table class="ov-inj-table">
           <thead>
             <tr>
+              <th>Fecha análisis</th>
               <th>Fecha inyección</th>
               <th>FWV estimado (bls)</th>
               <th>GSV (bls)</th>
@@ -550,11 +551,13 @@
               <th>Dosis real inyectada (ppm)</th>
               <th>Volumen real inyectado (Gls)</th>
               <th>Bache</th>
+              <th>Punto de muestreo</th>
             </tr>
           </thead>
           <tbody>
-            @for (inj of visibleInjections(); track inj.fechaInyeccion + inj.bache) {
+            @for (inj of visibleInjections(); track inj.fechaAnalisis + inj.fechaInyeccion + inj.bache) {
               <tr>
+                <td class="ov-inj-date">{{ formatFullDate(inj.fechaAnalisis) }}</td>
                 <td class="ov-inj-date">{{ formatFullDate(inj.fechaInyeccion) }}</td>
                 <td>{{ numOrDash(inj.fwvEstimadoBls, '1.0-2') }}</td>
                 <td>{{ numOrDash(inj.gsvBls, '1.0-2') }}</td>
@@ -566,6 +569,7 @@
                 <td>{{ numOrDash(inj.dosisRealPpm, '1.0-2') }}</td>
                 <td>{{ numOrDash(inj.volumenRealGls, '1.0-2') }}</td>
                 <td class="ov-inj-bache">{{ textOrDash(inj.bache) }}</td>
+                <td class="ov-inj-bache">{{ textOrDash(inj.puntosMuestreo.join(' / ')) }}</td>
               </tr>
             }
           </tbody>

@@ -1,27 +1,16 @@
-import { Component, input } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MenuItem } from 'primeng/api';
+import { MenuModule } from 'primeng/menu';
 import { TableModule } from 'primeng/table';
+import { TooltipModule } from 'primeng/tooltip';
 import { BacteriaEfficacyRow } from '../../../../../core/models/biocide-efficacy.model';
 import {
   chartToken,
   PLANCTONICA_TOKEN,
   PlanctonicaKey,
 } from '../../../../../shared/charts/chart-tokens';
-
-/** Umbrales (en %) de la regla de color de "% control (muestra) & eficacia". */
-export const EFFICACY_THRESHOLDS = { low: 40, high: 70 } as const;
-
-export type EfficacyColor = 'red' | 'amber' | 'green';
-
-/** < low → rojo · low ≤ valor ≤ high → ámbar · > high → verde. */
-export function getEfficacyColor(
-  value: number,
-  thresholds: { low: number; high: number } = EFFICACY_THRESHOLDS,
-): EfficacyColor {
-  if (value < thresholds.low) return 'red';
-  if (value <= thresholds.high) return 'amber';
-  return 'green';
-}
+import { RawDataModal } from '../raw-data-modal/raw-data-modal';
 
 type Tone = 'ok' | 'bad' | 'warn' | 'info' | 'neutral';
 interface Level {
@@ -37,23 +26,29 @@ function windowLevel(value: number): Level {
   return { label: 'Crítico', tone: 'bad' };
 }
 
-/** Nivel según % fuera de control (muestra). */
-function outOfControlLevel(value: number): Level {
-  if (value <= 25) return { label: 'Bajo', tone: 'ok' };
-  if (value < 40) return { label: 'Moderado', tone: 'neutral' };
-  if (value <= 50) return { label: 'Medio', tone: 'warn' };
-  return { label: 'Alto', tone: 'bad' };
+/** Nivel según % control (muestras totales). */
+function sampleControlLevel(value: number): Level {
+  if (value >= 75) return { label: 'Alto', tone: 'ok' };
+  if (value > 60) return { label: 'Moderado', tone: 'neutral' };
+  if (value >= 50) return { label: 'Medio', tone: 'warn' };
+  return { label: 'Bajo', tone: 'bad' };
 }
 
 @Component({
   selector: 'app-efficacy-table',
-  imports: [CommonModule, TableModule],
+  imports: [CommonModule, TableModule, MenuModule, TooltipModule, RawDataModal],
   templateUrl: './efficacy-table.html',
   styleUrl: './efficacy-table.css',
 })
 export class EfficacyTable {
   readonly rows = input.required<BacteriaEfficacyRow[]>();
   readonly totalSamples = input<number>(0);
+
+  /** Modal con los conteos crudos (menú ⋮ → "Ver datos en tabla"). */
+  protected readonly rawDataOpen = signal(false);
+  protected readonly menuItems: MenuItem[] = [
+    { label: 'Ver datos en tabla', icon: 'pi pi-table', command: () => this.rawDataOpen.set(true) },
+  ];
 
   /** Resuelve el swatch de color de una fila (PLANCTONICA_TOKEN; la fila "Total" no tiene uno propio). */
   protected bacteriaColor(row: BacteriaEfficacyRow): string | null {
@@ -87,16 +82,7 @@ export class EfficacyTable {
     return row.windowControlPercent == null ? null : windowLevel(row.windowControlPercent);
   }
 
-  protected outOfControlLevel(row: BacteriaEfficacyRow): Level | null {
-    return row.sampleOutOfControlPercent == null
-      ? null
-      : outOfControlLevel(row.sampleOutOfControlPercent);
+  protected sampleControlLevel(row: BacteriaEfficacyRow): Level | null {
+    return row.sampleControlPercent == null ? null : sampleControlLevel(row.sampleControlPercent);
   }
-
-  protected efficacyColor(value: number): EfficacyColor {
-    return getEfficacyColor(value);
-  }
-
-  /** Posición (%) de la marca de meta en la barra de eficacia. */
-  protected readonly efficacyGoal = EFFICACY_THRESHOLDS.high;
 }

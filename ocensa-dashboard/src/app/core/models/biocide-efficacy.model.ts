@@ -14,7 +14,7 @@ export interface InjectionWindowEfficacy {
   bAntControlPercent: number | null;
 }
 
-/** Tabla 2: por muestra individual (Postbache/Seguimiento), sin mirar la ventana completa. */
+/** Tabla 2: por muestra individual (Prebache/Postbache/Seguimiento), sin mirar la ventana completa. */
 export interface SampleControlSummary {
   bsrSamplesCount: number;
   bsrControlPercent: number | null;
@@ -37,7 +37,7 @@ export interface SampleControlSummary {
   outOfControlPercent: number | null;
 }
 
-/** Tabla 3: THPS promedio según si esa muestra individual quedó controlada o no. */
+/** Tabla 3: THPS promedio según si esa muestra individual (sin Prebache) quedó controlada o no. */
 export interface ThpsByControlStatus {
   controlled: boolean;
   averageThpsPercent: number;
@@ -56,8 +56,9 @@ export interface BiocideEfficacyResponse {
 export interface BacteriaEfficacyRow {
   key: PlanctonicaKey | null;
   label: string;
+  /** Ventanas de inyección del periodo: el mismo número para todas las filas. */
+  windowsCount: number;
   windowControlPercent: number | null;
   sampleControlPercent: number | null;
-  sampleOutOfControlPercent: number | null;
   samplesCount: number;
 }

@@ -6,22 +6,39 @@
         Evaluación individual vs. ventana global compuesta
       </p>
     </div>
-    <span class="analytics-badge">{{ totalSamples() }} muestras totales</span>
+    <div class="analytics-table-panel__actions">
+      <span class="analytics-badge">
+        <i class="fa-solid fa-jar" aria-hidden="true"></i>
+        {{ totalSamples() }} muestras totales
+      </span>
+      <button
+        type="button"
+        class="analytics-menu-btn"
+        (click)="menu.toggle($event)"
+        aria-label="Más opciones"
+        aria-haspopup="true"
+        pTooltip="Más opciones"
+        tooltipPosition="bottom"
+      >
+        <i class="pi pi-ellipsis-v" aria-hidden="true"></i>
+      </button>
+      <p-menu #menu [model]="menuItems" [popup]="true" appendTo="body" />
+    </div>
   </div>
 
   <p-table [value]="rows()" styleClass="analytics-table">
     <ng-template pTemplate="header">
       <tr>
-        <th>Grupo Microbiologico</th>
-        <th>% control (ventana)</th>
-        <th>N° muestras</th>
-        <th>% fuera de control (muestra)</th>
-        <th>% control (muestra) &amp; eficacia</th>
+        <th>Grupo microbiológico</th>
+        <th>N.º de ventanas evaluadas</th>
+        <th>% de control<br />(ventana)</th>
+        <th class="analytics-col--divider">N.º de muestras totales</th>
+        <th>% de control<br />(muestras totales)</th>
       </tr>
     </ng-template>
     <ng-template pTemplate="body" let-row>
       @let wLevel = windowLevel(row);
-      @let oLevel = outOfControlLevel(row);
+      @let sLevel = sampleControlLevel(row);
       @let role = bacteriaRole(row);
       <tr
         [class.analytics-row--total]="row.key === null"
@@ -56,6 +73,13 @@
           </div>
         </td>
         <td>
+          @if (row.key === null) {
+            <span class="analytics-total-value">{{ row.windowsCount }}</span>
+          } @else {
+            <span class="analytics-chip">{{ row.windowsCount }}</span>
+          }
+        </td>
+        <td>
           @if (row.windowControlPercent != null) {
             <div class="analytics-window">
               <span class="analytics-window__value analytics-tone--{{ wLevel?.tone }}">
@@ -71,49 +95,27 @@
             —
           }
         </td>
-        <td>
-          <span class="analytics-chip" [class.analytics-chip--total]="row.key === null">
-            @if (row.key !== null) {
-              <i class="fa-solid fa-jar"></i>
-            }
-            {{ row.samplesCount }}
-          </span>
-        </td>
-        <td>
-          @if (row.key === null && row.sampleOutOfControlPercent != null && oLevel) {
-            <span class="analytics-total-value analytics-tone--{{ oLevel.tone }}">
-              {{ row.sampleOutOfControlPercent | number: '1.0-1' }}%
-            </span>
-          } @else if (row.sampleOutOfControlPercent != null && oLevel) {
-            <span class="analytics-pill analytics-pill--{{ oLevel.tone }}">
-              <span class="analytics-pill__dot"></span>
-              <strong>{{ row.sampleOutOfControlPercent | number: '1.0-1' }}%</strong>
-              <span class="analytics-pill__level">({{ oLevel.label }})</span>
-            </span>
+        <td class="analytics-col--divider">
+          @if (row.key === null) {
+            <span class="analytics-total-value">{{ row.samplesCount }}</span>
           } @else {
-            —
+            <span class="analytics-chip">
+              <i class="fa-solid fa-jar"></i>
+              {{ row.samplesCount }}
+            </span>
           }
         </td>
         <td>
-          @if (row.sampleControlPercent != null) {
-            @let eff = efficacyColor(row.sampleControlPercent);
-            <div class="analytics-eff analytics-eff--{{ eff }}">
-              <div class="analytics-eff__head">
-                <span class="analytics-eff__label">{{
-                  row.key === null ? 'Consolidado Sistema' : 'Eficacia THPS'
-                }}</span>
-                <span class="analytics-eff__value">
-                  {{ row.sampleControlPercent | number: '1.0-1' }}%
-                </span>
-              </div>
-              <div class="analytics-eff__bar">
-                <div
-                  class="analytics-eff__fill"
-                  [style.width.%]="row.sampleControlPercent"
-                ></div>
-                <span class="analytics-eff__goal" [style.left.%]="efficacyGoal"></span>
-              </div>
-            </div>
+          @if (row.key === null && row.sampleControlPercent != null && sLevel) {
+            <span class="analytics-total-value analytics-tone--{{ sLevel.tone }}">
+              {{ row.sampleControlPercent | number: '1.0-1' }}%
+            </span>
+          } @else if (row.sampleControlPercent != null && sLevel) {
+            <span class="analytics-pill analytics-pill--{{ sLevel.tone }}">
+              <span class="analytics-pill__dot"></span>
+              <strong>{{ row.sampleControlPercent | number: '1.0-1' }}%</strong>
+              <span class="analytics-pill__level">({{ sLevel.label }})</span>
+            </span>
           } @else {
             —
           }
@@ -125,25 +127,30 @@
         <td colspan="5">Sin registros para los filtros seleccionados.</td>
       </tr>
     </ng-template>
-    <ng-template pTemplate="summary">
-      <div class="analytics-legend">
-        <span class="analytics-legend__item">
-          <span class="analytics-legend__goal"></span>
-          Meta contractual OCENSA (≥ 80% control)
-        </span>
-        <span class="analytics-legend__item">
-          <span class="analytics-legend__dot analytics-legend__dot--ok"></span>
-          Rango Normal
-        </span>
-        <span class="analytics-legend__item">
-          <span class="analytics-legend__dot analytics-legend__dot--warn"></span>
-          Desviación Moderada
-        </span>
-        <span class="analytics-legend__item">
-          <span class="analytics-legend__dot analytics-legend__dot--bad"></span>
-          Crítico
-        </span>
-      </div>
-    </ng-template>
   </p-table>
+
+  <div class="analytics-legend">
+    <span class="analytics-legend__item analytics-legend__item--goal">
+      <span class="analytics-legend__goal"></span>
+      Meta contractual OCENSA (≥ 80% control)
+    </span>
+    <div class="analytics-legend__levels">
+      <span class="analytics-legend__item">
+        <span class="analytics-legend__dot analytics-legend__dot--ok"></span>
+        Rango Normal
+      </span>
+      <span class="analytics-legend__item">
+        <span class="analytics-legend__dot analytics-legend__dot--warn"></span>
+        Desviación Moderada
+      </span>
+      <span class="analytics-legend__item">
+        <span class="analytics-legend__dot analytics-legend__dot--bad"></span>
+        Crítico
+      </span>
+    </div>
+  </div>
 </div>
+
+@if (rawDataOpen()) {
+  <app-raw-data-modal (closed)="rawDataOpen.set(false)" />
+}

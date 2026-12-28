@@ -109,16 +109,12 @@
 .ov-micro-card {
   --ann-ok: #047857;
   --ann-ok-bar: #10b981;
-  --ann-ok-bar-dark: #059669;
   --ann-warn: #b45309;
   --ann-warn-bg: #fffbeb;
   --ann-warn-bar: #f59e0b;
-  --ann-warn-bar-dark: #d97706;
   --ann-bad: #dc2626;
   --ann-bad-bg: #fef2f2;
   --ann-bad-bar: #ef4444;
-  --ann-bad-bar-dark: #dc2626;
-  --ann-track: #e5e7eb;
   --ann-total-bg: #f1f5f9;
 }
 
@@ -283,19 +279,19 @@
   border-left: 1px solid var(--ann-border);
 }
 
-.ov-micro-total-cell .ov-micro-pct {
+.ov-micro-table .ov-micro-total-cell .ov-micro-pct {
+  color: var(--bar-texto);
   font-size: 12px;
   vertical-align: middle;
 }
 
 .ov-micro-bar {
   display: inline-block;
-  width: 60px;
-  height: 8px;
+  width: 90px;
+  height: 12px;
   margin-right: 0.5rem;
   border-radius: 999px;
-  background: var(--ann-track);
-  overflow: hidden;
+  background: var(--color-primary-light);
   vertical-align: middle;
 }
 
@@ -303,19 +299,27 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--ann-muted);
+  background: linear-gradient(90deg, var(--bar-oscuro) 0%, var(--bar-claro) 100%);
+  filter: drop-shadow(3px 5px 2px rgba(6, 21, 90, 0.06));
 }
 
-.ov-micro-bar-fill.is-ok {
-  background: var(--ann-ok-bar);
+/* Degradado de la barra y color de su porcentaje (tokens --bar-gradient-* de styles.css) */
+.ov-micro-total-cell .is-ok {
+  --bar-oscuro: var(--bar-gradient-green-oscuro);
+  --bar-claro: var(--bar-gradient-green-claro);
+  --bar-texto: var(--bar-gradient-green-texto);
 }
 
-.ov-micro-bar-fill.is-warn {
-  background: var(--ann-warn-bar);
+.ov-micro-total-cell .is-warn {
+  --bar-oscuro: var(--bar-gradient-orange-oscuro);
+  --bar-claro: var(--bar-gradient-orange-claro);
+  --bar-texto: var(--bar-gradient-orange-texto);
 }
 
-.ov-micro-bar-fill.is-bad {
-  background: var(--ann-bad-bar);
+.ov-micro-total-cell .is-bad {
+  --bar-oscuro: var(--bar-gradient-red-oscuro);
+  --bar-claro: var(--bar-gradient-red-claro);
+  --bar-texto: var(--bar-gradient-red-texto);
 }
 
 /* Fila "Todas las variables" */
@@ -349,18 +353,6 @@
 .ov-micro-total-row .ov-micro-total-cell .ov-micro-pct {
   display: inline;
   font-size: 12px !important;
-}
-
-.ov-micro-total-row .ov-micro-bar-fill.is-ok {
-  background: var(--ann-ok-bar-dark);
-}
-
-.ov-micro-total-row .ov-micro-bar-fill.is-warn {
-  background: var(--ann-warn-bar-dark);
-}
-
-.ov-micro-total-row .ov-micro-bar-fill.is-bad {
-  background: var(--ann-bad-bar-dark);
 }
 
 /* Barra de convenciones */

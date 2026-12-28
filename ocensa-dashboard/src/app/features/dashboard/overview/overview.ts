@@ -179,7 +179,7 @@ export class Overview {
         title: 'CUMPLIMIENTO CONTROL MICROBIOLÓGICO',
         value: data?.microbiology?.controlPercent ?? null,
         unit: '%',
-        subtitle: 'Mediciones < 10² Bact/mL',
+        subtitle: 'Mediciones ≤ 10² Bact/mL',
         icon: 'fa-solid fa-vial-virus',
         color: 'success',
       },
@@ -491,10 +491,13 @@ export class Overview {
   );
 
   readonly corrosionChartData = computed(() => {
-    const records = this.sortedCorrosionRecords();
+    const keys = Object.keys(CORROSION_SERIES_CONFIG) as CorrosionSeriesKey[];
+    // Sólo las fechas con al menos un valor: los registros que traen otras variables pero ninguna de
+    // éstas dejaban puntos invisibles que capturaban el hover.
+    const records = this.sortedCorrosionRecords().filter((r) => keys.some((key) => r[key] != null));
     if (!records.length) return { datasets: [] };
 
-    const datasets = (Object.keys(CORROSION_SERIES_CONFIG) as CorrosionSeriesKey[]).map((key) => {
+    const datasets = keys.map((key) => {
       const cfg = CORROSION_SERIES_CONFIG[key];
       const isBar = cfg.defaultType === 'bar';
       // Serie "media": área rellena + marcadores de círculo hueco (ver CORROSION_SERIES_CONFIG.fill).
@@ -548,6 +551,8 @@ export class Overview {
           titleFont: { size: 14, weight: 'bold' },
           bodyFont: { size: 13 },
           displayColors: true,
+          // Chart.js escribe los valores null como "0" en el tooltip: se omiten.
+          filter: (item: { parsed: { y: number | null } }) => item.parsed.y != null,
           callbacks: {
             title: (items: Array<{ parsed: { x: number } }>) =>
               items[0] ? this.corrosionDate(items[0].parsed.x) : '',

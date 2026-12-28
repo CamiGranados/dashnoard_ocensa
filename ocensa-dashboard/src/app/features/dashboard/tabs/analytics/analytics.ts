@@ -70,12 +70,12 @@ function boxTooltipLines(raw: BoxPoint | null | undefined): string[] {
 function bacteriaRow(
   key: BacteriaEfficacyRow['key'],
   label: string,
+  windowsCount: number,
   windowControlPercent: number | null,
   samplesCount: number,
   sampleControlPercent: number | null,
-  sampleOutOfControlPercent: number | null,
 ): BacteriaEfficacyRow {
-  return { key, label, windowControlPercent, samplesCount, sampleControlPercent, sampleOutOfControlPercent };
+  return { key, label, windowsCount, windowControlPercent, samplesCount, sampleControlPercent };
 }
 
 @Component({
@@ -111,10 +111,10 @@ export class Analytics {
     if (!this.windows().length) return [];
     return [
       {
-        title: 'Ventanas de inyección',
+        title: 'Ventanas Evaluadas',
         value: this.windows().length,
         unit: '',
-        subtitle: `${this.evaluatedCount()} evaluadas para control`,
+        subtitle: `Prebache hasta el siguiente Prebache`,
         icon: 'fa-solid fa-flask-vial',
         color: 'info',
       },
@@ -312,11 +312,11 @@ export class Analytics {
     const s = this.bySample();
     if (!w || !s) return [];
     return [
-      bacteriaRow('bsr', 'BSR', w.bsrControlPercent, s.bsrSamplesCount, s.bsrControlPercent, s.bsrOutOfControlPercent),
-      bacteriaRow('bpa', 'BPA', w.bpaControlPercent, s.bpaSamplesCount, s.bpaControlPercent, s.bpaOutOfControlPercent),
-      bacteriaRow('bht', 'BHT', w.bhtControlPercent, s.bhtSamplesCount, s.bhtControlPercent, s.bhtOutOfControlPercent),
-      bacteriaRow('bant', 'BAnT', w.bAntControlPercent, s.bAntSamplesCount, s.bAntControlPercent, s.bAntOutOfControlPercent),
-      bacteriaRow(null, 'Total Combinado', w.controlPercent, s.evaluatedSamplesCount, s.controlPercent, s.outOfControlPercent),
+      bacteriaRow('bsr', 'BSR', w.injectionsCount, w.bsrControlPercent, s.bsrSamplesCount, s.bsrControlPercent),
+      bacteriaRow('bpa', 'BPA', w.injectionsCount, w.bpaControlPercent, s.bpaSamplesCount, s.bpaControlPercent),
+      bacteriaRow('bht', 'BHT', w.injectionsCount, w.bhtControlPercent, s.bhtSamplesCount, s.bhtControlPercent),
+      bacteriaRow('bant', 'BAnT', w.injectionsCount, w.bAntControlPercent, s.bAntSamplesCount, s.bAntControlPercent),
+      bacteriaRow(null, 'Total Combinado', w.injectionsCount, w.controlPercent, s.evaluatedSamplesCount, s.controlPercent),
     ];
   });
 

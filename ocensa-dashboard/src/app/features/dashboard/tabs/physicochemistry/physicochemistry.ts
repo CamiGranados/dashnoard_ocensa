@@ -198,48 +198,49 @@ export class Physicochemistry {
   );
 
   readonly chartData = computed(() => {
-    const records = this.sortedRecords();
     const visible = this.toggles.visible();
     const types = this.toggles.types();
+    const keys = (Object.keys(SERIES_CONFIG) as SeriesKey[]).filter((key) => visible[key]);
+    // Sólo las fechas con al menos un valor: los registros que traen otras variables pero ninguna de
+    // éstas dejaban puntos invisibles que capturaban el hover.
+    const records = this.sortedRecords().filter((r) => keys.some((key) => r[key] != null));
 
     if (!records.length) return { datasets: [] };
 
-    const datasets = (Object.keys(SERIES_CONFIG) as SeriesKey[])
-      .filter((key) => visible[key])
-      .map((key) => {
-        const cfg = SERIES_CONFIG[key];
-        const currentType = types[key];
-        const isBar = currentType === 'bar';
-        // Serie "media": área rellena + marcadores de círculo hueco (ver SERIES_CONFIG.fill).
-        const isMean = !isBar && !!cfg.fill;
-        const color = chartToken(cfg.color);
+    const datasets = keys.map((key) => {
+      const cfg = SERIES_CONFIG[key];
+      const currentType = types[key];
+      const isBar = currentType === 'bar';
+      // Serie "media": área rellena + marcadores de círculo hueco (ver SERIES_CONFIG.fill).
+      const isMean = !isBar && !!cfg.fill;
+      const color = chartToken(cfg.color);
 
-        return {
-          type: currentType,
-          label: cfg.label,
-          yAxisID: cfg.axis,
-          // Barras: contorno blanco fino (crea la separación visual entre la barra dodgeada de
-          // al lado, ya que barThickness fijo no deja hueco propio) + esquinas superiores
-          // redondeadas. Líneas: sin cambios (contorno = color de la serie).
-          borderColor: isBar ? chartToken('--color-white') : color,
-          backgroundColor: isMean ? chartToken(cfg.fill ?? cfg.color) : color,
-          fill: isMean ? 'origin' : false,
-          order: isBar ? 999 : isMean ? 1 : 0,
-          borderWidth: isBar ? 1.5 : 2.5,
-          borderSkipped: isBar ? false : undefined,
-          borderRadius: isBar ? { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 } : undefined,
-          barThickness: isBar ? 14 : undefined,
-          pointStyle: 'circle',
-          pointRadius: isBar ? undefined : isMean ? 3.5 : 1,
-          pointHoverRadius: isBar ? undefined : isMean ? 5 : 3,
-          pointBackgroundColor: isMean ? chartToken('--color-white') : color,
-          pointBorderColor: color,
-          pointBorderWidth: isMean ? 2 : 1,
-          tension: 0.3,
-          spanGaps: true,
-          data: records.map((r) => ({ x: new Date(r.date).getTime(), y: r[key] })),
-        };
-      });
+      return {
+        type: currentType,
+        label: cfg.label,
+        yAxisID: cfg.axis,
+        // Barras: contorno blanco fino (crea la separación visual entre la barra dodgeada de
+        // al lado, ya que barThickness fijo no deja hueco propio) + esquinas superiores
+        // redondeadas. Líneas: sin cambios (contorno = color de la serie).
+        borderColor: isBar ? chartToken('--color-white') : color,
+        backgroundColor: isMean ? chartToken(cfg.fill ?? cfg.color) : color,
+        fill: isMean ? 'origin' : false,
+        order: isBar ? 999 : isMean ? 1 : 0,
+        borderWidth: isBar ? 1.5 : 2.5,
+        borderSkipped: isBar ? false : undefined,
+        borderRadius: isBar ? { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 } : undefined,
+        barThickness: isBar ? 14 : undefined,
+        pointStyle: 'circle',
+        pointRadius: isBar ? undefined : isMean ? 3.5 : 1,
+        pointHoverRadius: isBar ? undefined : isMean ? 5 : 3,
+        pointBackgroundColor: isMean ? chartToken('--color-white') : color,
+        pointBorderColor: color,
+        pointBorderWidth: isMean ? 2 : 1,
+        tension: 0.3,
+        spanGaps: true,
+        data: records.map((r) => ({ x: new Date(r.date).getTime(), y: r[key] })),
+      };
+    });
 
     return { datasets };
   });
@@ -272,6 +273,8 @@ export class Physicochemistry {
           titleFont: { size: 14, weight: 'bold' },
           bodyFont: { size: 13 },
           displayColors: true,
+          // Chart.js escribe los valores null como "0" en el tooltip: se omiten.
+          filter: (item: { parsed: { y: number | null } }) => item.parsed.y != null,
           callbacks: {
             title: (items: Array<{ parsed: { x: number } }>) =>
               items[0] ? this.formatDate(items[0].parsed.x) : '',
