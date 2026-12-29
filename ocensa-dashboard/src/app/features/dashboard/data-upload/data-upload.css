@@ -872,3 +872,15 @@
   font-size: 0.72rem;
   font-weight: 600;
 }
+
+@media (max-width: 767.98px) {
+  /* En columna, los 520px / 240px de base serían de alto, no de ancho */
+  .data-upload__notes,
+  .note-box {
+    flex-basis: auto;
+  }
+
+  .note-box {
+    width: 100%;
+  }
+}

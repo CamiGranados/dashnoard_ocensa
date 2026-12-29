@@ -8,6 +8,7 @@ import { Select } from 'primeng/select';
 import { Tooltip } from 'primeng/tooltip';
 import { filter, map } from 'rxjs';
 import { AppNotification } from '../../core/models/notification.model';
+import { LayoutStateService } from '../../core/services/layout-state.service';
 import { NotificationsService } from '../../core/services/notifications.service';
 import { SessionService } from '../../core/services/session.service';
 import { FechaRelativaPipe } from '../../shared/pipes/fecha-relativa.pipe';
@@ -17,7 +18,7 @@ import { inicialesDe, inicialesDeCorreo } from '../../shared/utils/iniciales';
 const REFRESCO_NOTIFICACIONES_MS = 60_000;
 
 /**
- * Barra superior del Shell: usuario conectado, campana de notificaciones (Admin y Operador), menú
+ * Barra superior del Shell: botón ☰ del menú lateral, usuario conectado, campana de notificaciones (Admin y Operador), menú
  * de ajustes (engranaje) y cerrar sesión. Se renderiza una sola vez, en `layout/shell`.
  */
 @Component({
@@ -30,6 +31,7 @@ const REFRESCO_NOTIFICACIONES_MS = 60_000;
 export class Topbar {
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
+  protected readonly layout = inject(LayoutStateService);
   private readonly notificaciones = inject(NotificationsService);
 
   protected readonly correo = this.session.correo;

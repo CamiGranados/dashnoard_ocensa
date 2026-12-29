@@ -219,3 +219,28 @@
   border-color: #f1a3a3;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12), 0 0 18px rgba(220, 38, 38, 0.28);
 }
+
+@media (max-width: 767.98px) {
+  .pq-container {
+    margin-top: 1.25rem;
+    margin-left: 0;
+  }
+
+  .pq-series-card {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .pq-series-name {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pq-main-window {
+    padding-inline: 0.5rem;
+  }
+
+  .pq-slider {
+    flex-basis: 100%;
+  }
+}

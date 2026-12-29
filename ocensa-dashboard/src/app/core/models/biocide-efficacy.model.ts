@@ -37,7 +37,7 @@ export interface SampleControlSummary {
   outOfControlPercent: number | null;
 }
 
-/** Tabla 3: THPS promedio según si esa muestra individual (sin Prebache) quedó controlada o no. */
+/** Tabla 3: THPS promedio según si esa muestra individual (Prebache/Postbache/Seguimiento) quedó controlada o no. */
 export interface ThpsByControlStatus {
   controlled: boolean;
   averageThpsPercent: number;

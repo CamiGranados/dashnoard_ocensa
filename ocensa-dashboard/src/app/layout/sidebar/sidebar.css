@@ -39,10 +39,14 @@
 }
 
 :host ::ng-deep .app-sidebar.p-drawer {
-  width: var(--app-sidebar-width);
+  width: var(--app-sidebar-full-width);
   background: var(--sb-bg);
   border-inline-end: 1px solid var(--sb-header-border);
   box-shadow: none;
+  transition:
+    width 0.2s ease,
+    transform 0.2s ease,
+    visibility 0.2s;
 }
 
 :host ::ng-deep .app-sidebar .p-drawer-header {
@@ -328,4 +332,104 @@
 .app-sidebar__footer-subtitle {
   color: var(--sb-section-title);
   font-size: 0.65rem;
+}
+
+/* Menú abierto encima del contenido (tableta y celular). El z-index queda por debajo del drawer
+   de PrimeNG (desde 1100) y por encima del contenido. */
+.app-sidebar__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1090;
+  background: var(--modal-overlay);
+}
+
+.app-sidebar__close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sb-item-text);
+  cursor: pointer;
+}
+
+.app-sidebar__close:hover,
+.app-sidebar__close:focus-visible {
+  background: var(--sb-hover-bg);
+  color: var(--sb-hover-text);
+}
+
+/* Celular con el menú cerrado: fuera de la pantalla y fuera del orden de tabulación */
+:host ::ng-deep .app-sidebar.app-sidebar--oculto.p-drawer {
+  transform: translateX(-100%);
+  visibility: hidden;
+}
+
+/* Comprimido: solo íconos; el nombre sale en el tooltip */
+:host ::ng-deep .app-sidebar.app-sidebar--compacto.p-drawer {
+  width: var(--app-sidebar-compact-width);
+}
+
+:host ::ng-deep .app-sidebar--compacto .p-drawer-header {
+  padding-inline: 0.65rem;
+}
+
+:host ::ng-deep .app-sidebar--compacto .p-drawer-footer {
+  padding-inline: 0.5rem;
+}
+
+:host ::ng-deep .app-sidebar--compacto :is(
+  .app-sidebar__brand-text,
+  .app-sidebar__meta,
+  .app-sidebar__section-text,
+  .app-sidebar__section-dot,
+  .app-sidebar__item-label,
+  .app-sidebar__badge,
+  .app-sidebar__chevron,
+  .app-sidebar__dot,
+  .app-sidebar__footer-text
+) {
+  display: none !important; /* gana a la regla del ítem activo, que muestra el punto */
+}
+
+:host ::ng-deep .app-sidebar--compacto .app-sidebar__brand,
+:host ::ng-deep .app-sidebar--compacto .app-sidebar__item,
+:host ::ng-deep .app-sidebar--compacto .app-sidebar__footer {
+  justify-content: center;
+}
+
+:host ::ng-deep .app-sidebar--compacto .app-sidebar__item {
+  padding: 0.7rem 0;
+}
+
+:host ::ng-deep .app-sidebar--compacto .app-sidebar__item-icon {
+  font-size: 1.05rem;
+}
+
+/* El título de cada sección queda como una línea que separa los grupos */
+:host ::ng-deep .app-sidebar--compacto .app-sidebar__section-title {
+  justify-content: center;
+  margin: 0.25rem 0.5rem;
+  padding: 0;
+  border-top: 1px solid var(--sb-header-border);
+}
+
+:host ::ng-deep .app-sidebar--compacto .app-sidebar__footer {
+  padding: 0.3rem;
+}
+
+:host ::ng-deep .app-sidebar--compacto .app-sidebar__footer-logo {
+  width: 34px;
+  height: 34px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host ::ng-deep .app-sidebar.p-drawer {
+    transition: none;
+  }
 }

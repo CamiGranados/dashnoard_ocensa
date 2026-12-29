@@ -5,7 +5,10 @@
 @import "./app/shared/charts/chart-tokens.css";
 
 :root {
+  /* Espacio que el menú le quita al contenido: `layout/shell` lo cambia según el estado del menú */
   --app-sidebar-width: 14rem;
+  --app-sidebar-full-width: 14rem;
+  --app-sidebar-compact-width: 4rem;
   /* Respiro exterior del área de contenido (entre sidebar/bordes y las tarjetas) */
   --app-shell-gutter: 8px;
   /* --app-brand-color: #1c4463;
@@ -78,6 +81,22 @@
   --bar-gradient-red-oscuro: #8C1F24;
   --bar-gradient-red-claro: #D2504F;
   --bar-gradient-red-texto: #B23A3A;
+
+  /* — Tabla de control microbiológico (overview) — */
+  --micro-head-bg:        #0b3a64;
+  --micro-head-divider:   rgba(255, 255, 255, 0.18);
+  --micro-title:          #0f2f4f;
+  --micro-text:           #52657c;
+  --micro-border:         #dbe5ef;
+  --micro-surface:        #f3f7fb;
+  --micro-tail-bg:        #f8fafc;
+  --micro-total-bg:       #e9f0f8;
+  --micro-ok:             #1a6b45;
+  --micro-ok-bg:          #e3f4eb;
+  --micro-warn:           #7d4e0b;
+  --micro-warn-bg:        #fdf0d3;
+  --micro-bad:            #a8242f;
+  --micro-bad-bg:         #fce8ea;
 
   /* Sombras */
   --shadow-sm: 0 2px 8px rgba(0, 52, 102, 0.06);
@@ -426,3 +445,15 @@ p-selectbutton {
 .notifications__status--pending { background: var(--color-warn-light); color: var(--color-warn); }
 .notifications__status--approved { background: var(--color-success-bg); color: var(--color-success-text); }
 .notifications__status--rejected { background: var(--color-danger-light); color: var(--color-danger); }
+
+/* ------------------ Celular (mismo corte que LayoutStateService: menú oculto) ------------------ */
+/* Ningún modal se sale de la pantalla, sin importar el ancho fijo que pida cada uno */
+.p-dialog { max-width: calc(100vw - 16px); }
+
+@media (max-width: 767.98px) {
+  .page { padding: 14px 12px; border-radius: 12px; }
+  .panel { padding: 1rem; }
+  .p-dialog .p-dialog-header,
+  .p-dialog .p-dialog-content,
+  .p-dialog .p-dialog-footer { padding-inline: 1rem; }
+}

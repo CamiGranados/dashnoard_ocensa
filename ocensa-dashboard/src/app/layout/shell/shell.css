@@ -1,3 +1,12 @@
+/* El menú cambia de ancho: todo lo que está dentro del Shell usa esta variable como margen */
+:host(.shell--menu-compacto) {
+  --app-sidebar-width: var(--app-sidebar-compact-width);
+}
+
+:host(.shell--menu-oculto) {
+  --app-sidebar-width: 0rem;
+}
+
 .shell {
   /* min-height: 100vh; */
   position: relative;
@@ -123,4 +132,69 @@
 .shell__topbar {
   display: block;
   margin-inline-start: var(--app-sidebar-width);
+}
+
+.shell,
+.shell__content,
+.shell__status,
+.shell__topbar {
+  transition: margin 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell,
+  .shell__content,
+  .shell__status,
+  .shell__topbar {
+    transition: none;
+  }
+}
+
+/* Tableta y celular: los datos bajan a una segunda fila en vez de salirse de la tarjeta */
+@media (max-width: 1023.98px) {
+  .shell {
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 1.25rem 1.5rem;
+  }
+
+  .dashboard-header-main {
+    min-width: 0;
+    flex-basis: 100%;
+  }
+
+  .dashboard-header-meta {
+    padding-right: 0;
+  }
+
+  .dashboard-header-meta_divider--end {
+    display: none;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .shell {
+    padding: 1rem;
+  }
+
+  .dashboard-header_eyebrow {
+    margin-bottom: 0.4rem;
+    font-size: 0.65rem;
+  }
+
+  .dashboard-header_title {
+    font-size: 1.1rem;
+  }
+
+  .dashboard-header_subtitle {
+    font-size: 0.8rem;
+  }
+
+  .dashboard-header-meta {
+    gap: 1rem;
+  }
+
+  .watermark-icon {
+    width: 90px;
+  }
 }

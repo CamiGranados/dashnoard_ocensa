@@ -1,0 +1,124 @@
+.var-sel__resumen {
+  margin: 0 0 0.6rem;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.var-sel__titular {
+  margin: 0 0 0.85rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-sub);
+  color: var(--color-primary);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.var-sel__wrap {
+  max-height: 56vh;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+/* `separate`: con `collapse` el borde del encabezado fijo se pierde al hacer scroll */
+.var-sel__tabla {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--color-text-body);
+  font-size: 0.8rem;
+}
+
+.var-sel__tabla th,
+.var-sel__tabla td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.var-sel__tabla thead th {
+  position: sticky;
+  top: 0;
+  background: var(--color-accent-light);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.var-sel__tabla .var-sel__variable {
+  text-align: left;
+}
+
+.var-sel__tabla tbody th {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.var-sel__tabla th span,
+.var-sel__tabla td > span:not(.var-sel__chip) {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.var-sel__tabla td {
+  font-variant-numeric: tabular-nums;
+}
+
+.var-sel__tabla tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.var-sel__tabla tbody tr:hover > * {
+  background: var(--color-accent-light);
+}
+
+.var-sel__ok {
+  color: var(--color-green);
+  font-weight: 600;
+}
+
+.var-sel__bad {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.var-sel__p {
+  color: var(--color-accent-dark);
+  font-weight: 700;
+}
+
+.var-sel__chip {
+  display: inline-flex;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--color-background);
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.var-sel__chip--si {
+  background: var(--color-accent-sub);
+  color: var(--color-accent-dark);
+}
+
+.var-sel__nota {
+  margin-top: 0.75rem;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.var-sel__nota p {
+  margin: 0 0 0.35rem;
+}
+
+.var-sel__estado {
+  margin: 0;
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--color-muted);
+}

@@ -377,11 +377,15 @@
                 mes analizado.
               </span>
               @if (microGrid(); as g) {
-                <span class="ov-micro-kpi">
-                  <span class="ov-micro-kpi-dot"></span>
-                  {{ g.controlPercent != null ? (g.controlPercent | number: '1.0-0') : '—' }}% del
-                  periodo en control ({{ g.inControl }} de {{ g.total }})
-                </span>
+                <div class="ov-micro-kpi">
+                  <span class="ov-micro-kpi-value">
+                    {{ g.controlPercent != null ? (g.controlPercent | number: '1.0-0') + '%' : '—' }}
+                  </span>
+                  <span class="ov-micro-kpi-text">
+                    <strong>del periodo en control</strong>
+                    {{ g.inControl }} de {{ g.total }}
+                  </span>
+                </div>
               }
             </app-card-header>
 
@@ -390,16 +394,16 @@
                 <table class="ov-micro-table">
                   <thead>
                     <tr>
-                      <th class="ov-micro-corner">Grupo / Variable</th>
+                      <th class="ov-micro-corner">Grupo / variable</th>
                       @for (col of g.columns; track col.key) {
-                        <th class="ov-micro-month" [class.is-current]="col.isCurrent">
+                        <th class="ov-micro-month" [class.is-tail-start]="col.isTailStart">
                           {{ col.label }}
                           @if (col.isCurrent) {
                             <span class="ov-micro-encurso">en curso</span>
                           }
                         </th>
                       }
-                      <th class="ov-micro-month ov-micro-month--total">Total periodo</th>
+                      <th class="ov-micro-month ov-micro-month--total">Total del periodo</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -411,6 +415,8 @@
                         </th>
                         @for (cell of row.cells; track $index) {
                           <td
+                            [class.is-tail]="g.columns[$index].isTail"
+                            [class.is-tail-start]="g.columns[$index].isTailStart"
                             [ngClass]="
                               cell.sampled && cell.total ? pctClass((cell.ok / cell.total) * 100) : ''
                             "
@@ -445,7 +451,7 @@
                         <strong>Todas las variables</strong>
                       </th>
                       @for (tc of g.totalCells; track $index) {
-                        <td [ngClass]="tc.sampled ? pctClass(tc.percent) : ''">
+                        <td [class.is-tail-start]="g.columns[$index].isTailStart">
                           @if (tc.sampled) {
                             <span [ngClass]="['ov-micro-pct', pctClass(tc.percent)]">
                               {{ tc.percent != null ? (tc.percent | number: '1.0-0') + '%' : '—' }}

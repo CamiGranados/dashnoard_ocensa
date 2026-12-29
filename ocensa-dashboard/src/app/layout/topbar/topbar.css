@@ -61,6 +61,7 @@
 
 /* --- Acciones (lado derecho): botones cuadrados con borde --- */
 .topbar__actions {
+  flex-shrink: 0;
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -68,6 +69,7 @@
 }
 
 /* !important: PrimeNG fija color, fondo y borde propios en el botón "text" y en el select */
+.topbar__menu,
 .topbar__settings,
 .topbar__actions ::ng-deep .p-button {
   width: 34px;
@@ -109,6 +111,8 @@
   font-size: 15px;
 }
 
+.topbar__menu:hover,
+.topbar__menu:focus-visible,
 .topbar__settings:hover,
 .topbar__settings.p-select-open,
 .topbar__settings:has(:focus-visible),
@@ -136,4 +140,18 @@
 .topbar__settings ::ng-deep .p-select-dropdown {
   width: 100%;
   color: inherit;
+}
+
+.topbar__menu {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+@media (max-width: 767.98px) {
+  .topbar {
+    gap: 10px;
+    padding: 0 10px;
+  }
 }

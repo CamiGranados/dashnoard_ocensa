@@ -35,7 +35,8 @@ import { applyChartDefaults } from '../chart-defaults';
  * Contenedor común de las gráficas del dashboard: cabecera (título + subtítulo +
  * `<app-chart-toolbar>`), separador y la gráfica proyectada. El consumidor proyecta su
  * `<p-chart>` tal cual — sus `[data]`/`[options]`/`[plugins]` no se tocan — y, si tiene su
- * propio "restablecer" (slider de ventana), lo pasa por `resetHook`.
+ * propio "restablecer" (slider de ventana), lo pasa por `resetHook`. Slot `[frameActions]`: botones
+ * extra de la cabecera, a la izquierda de la barra de herramientas.
  *
  * La config de zoom se inyecta imperativamente en la instancia viva (`chart.options.plugins.zoom`),
  * no vía un objeto de `options` nuevo, para no disparar el `reinit()` de `<p-chart>`. Como
@@ -64,6 +65,8 @@ export class ChartFrame {
   readonly icon = input<string>('');
   /** Qué herramientas mostrar. Por defecto las 8. */
   readonly tools = input<readonly ChartTool[]>(ALL_CHART_TOOLS);
+  /** `false` quita "Ver datos en tabla" del menú ⋮ (el consumidor ya muestra los datos por su cuenta). */
+  readonly showDataItem = input(true);
   /** Alto del área de gráfica. `Chart.defaults.maintainAspectRatio=false` exige uno explícito. */
   readonly bodyHeight = input('300px');
   /** Sin "tarjeta" propia (borde/fondo/sombra/padding): para gráficas que ya viven dentro de un panel. */

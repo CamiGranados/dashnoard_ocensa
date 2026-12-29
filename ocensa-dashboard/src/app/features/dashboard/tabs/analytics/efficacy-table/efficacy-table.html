@@ -7,22 +7,7 @@
       </p>
     </div>
     <div class="analytics-table-panel__actions">
-      <span class="analytics-badge">
-        <i class="fa-solid fa-jar" aria-hidden="true"></i>
-        {{ totalSamples() }} muestras totales
-      </span>
-      <button
-        type="button"
-        class="analytics-menu-btn"
-        (click)="menu.toggle($event)"
-        aria-label="Más opciones"
-        aria-haspopup="true"
-        pTooltip="Más opciones"
-        tooltipPosition="bottom"
-      >
-        <i class="pi pi-ellipsis-v" aria-hidden="true"></i>
-      </button>
-      <p-menu #menu [model]="menuItems" [popup]="true" appendTo="body" />
+      <app-detail-button (click)="verDetalle.emit()" />
     </div>
   </div>
 
@@ -150,7 +135,3 @@
     </div>
   </div>
 </div>
-
-@if (rawDataOpen()) {
-  <app-raw-data-modal (closed)="rawDataOpen.set(false)" />
-}

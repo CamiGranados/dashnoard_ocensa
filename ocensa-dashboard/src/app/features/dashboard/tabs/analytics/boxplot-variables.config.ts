@@ -28,7 +28,6 @@ const RULES: Rule[] = [
   { match: /thps/, config: { field: 'thpsPercent', colorToken: '--chart-bx-thps', spreadMetric: 'sigma' } },
   { match: /bsw/, config: { field: 'bswPercent', colorToken: '--chart-bx-bsw', spreadMetric: 'sigma' } },
   { match: /dosis|dose/, config: { field: 'actualInjectedDose', colorToken: '--chart-bx-dosis', spreadMetric: 'cv' } },
-  { match: /temp/, config: { field: 'temperatureC', colorToken: '--chart-fq-temperatura', spreadMetric: 'sigma' } },
   { match: /volum/, config: { field: 'realVolume', colorToken: '--chart-bx-volumen', spreadMetric: 'cv' } },
   { match: /h2s/, config: { field: 'h2S', colorToken: '--chart-fq-h2s', spreadMetric: 'sigma' } },
   { match: /conduct/, config: { field: 'conductivity', colorToken: '--chart-fq-conductividad', spreadMetric: 'cv' } },

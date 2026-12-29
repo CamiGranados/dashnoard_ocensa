@@ -45,6 +45,8 @@ const COLLAPSIBLE: readonly ChartTool[] = ['select', 'pan', 'download', 'expand'
 export class ChartToolbar {
   /** Qué herramientas mostrar. Por defecto las 8. */
   readonly tools = input<readonly ChartTool[]>(ALL_CHART_TOOLS);
+  /** Incluir "Ver datos en tabla" en el menú "más opciones". */
+  readonly showDataItem = input(true);
   /** Modo de interacción activo (para `aria-pressed` y el resaltado). */
   readonly mode = input<ChartInteractionMode>('pan');
   readonly canZoomIn = input(true);
@@ -119,10 +121,18 @@ export class ChartToolbar {
       if (items.length) items.push({ separator: true });
     }
 
-    items.push(
-      { label: 'Ver datos en tabla', icon: 'pi pi-table', command: () => this.showData.emit() },
-      { label: 'Copiar imagen', icon: 'pi pi-clone', command: () => this.copyImage.emit() },
-    );
+    if (this.showDataItem()) {
+      items.push({
+        label: 'Ver datos en tabla',
+        icon: 'pi pi-table',
+        command: () => this.showData.emit(),
+      });
+    }
+    items.push({
+      label: 'Copiar imagen',
+      icon: 'pi pi-clone',
+      command: () => this.copyImage.emit(),
+    });
 
     if (this.hasRefLines()) {
       items.push({

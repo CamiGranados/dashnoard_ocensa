@@ -14,6 +14,10 @@ const CHEM_TITLE: [RegExp, string][] = [
   [/Mg2\+/g, 'Mg²⁺'],
 ];
 
+export function chemLabel(label: string): string {
+  return CHEM_TITLE.reduce((t, [re, rep]) => t.replace(re, rep), label);
+}
+
 /** CV por debajo del cual, sin outliers, la distribución se considera estable. */
 const STABLE_CV_MAX = 30;
 
@@ -48,9 +52,7 @@ export class BoxplotCard {
     applyChartDefaults();
   }
 
-  protected readonly title = computed(() =>
-    CHEM_TITLE.reduce((t, [re, rep]) => t.replace(re, rep), this.chart().label),
-  );
+  protected readonly title = computed(() => chemLabel(this.chart().label));
 
   protected readonly footerState = computed<FooterState>(() => {
     const c = this.chart();

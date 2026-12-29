@@ -360,11 +360,24 @@ export class Overview {
     const period = this.filtersState.filters();
     // La cola vacía hasta el mes en curso se mantiene aunque su año no esté en el filtro.
     const tailPeriod = { ...period, years: null };
-    const columns: { key: number; label: string; isCurrent: boolean }[] = [];
+    const columns: {
+      key: number;
+      label: string;
+      isCurrent: boolean;
+      isTail: boolean; // mes posterior al último dato
+      isTailStart: boolean;
+    }[] = [];
     for (let k = sorted[0]; k <= end; k++) {
       // Un mes fuera del filtro no se pidió: pintarlo vacío se leería como "sin muestreo".
       if (!isRequestedMonth(k, k > lastData ? tailPeriod : period)) continue;
-      columns.push({ key: k, label: this.monthLabel(k), isCurrent: k === nowKey });
+      const isTail = k > lastData;
+      columns.push({
+        key: k,
+        label: this.monthLabel(k),
+        isCurrent: k === nowKey,
+        isTail,
+        isTailStart: isTail && !columns.at(-1)?.isTail,
+      });
     }
 
     const rows = micro.variables.map((v) => {

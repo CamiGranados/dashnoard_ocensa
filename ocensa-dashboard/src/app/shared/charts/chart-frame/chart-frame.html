@@ -11,8 +11,10 @@
   [attr.aria-label]="view.expanded() ? title() : null"
 >
   <app-card-header class="chart-frame__head" [icon]="icon()" [title]="title()" [subtitle]="subtitle() ?? ''">
+    <ng-content select="[frameActions]" />
     <app-chart-toolbar
       [tools]="tools()"
+      [showDataItem]="showDataItem()"
       [mode]="view.mode()"
       [canZoomIn]="view.canZoomIn()"
       [canZoomOut]="view.canZoomOut()"

@@ -1,8 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Drawer } from 'primeng/drawer';
+import { Tooltip } from 'primeng/tooltip';
 import { filter, map } from 'rxjs';
+import { LayoutStateService } from '../../core/services/layout-state.service';
 
 interface NavItem {
   label: string;
@@ -21,12 +23,24 @@ interface NavSection {
 
 @Component({
   selector: 'app-sidebar',
-  imports: [Drawer, RouterLink, RouterLinkActive],
+  imports: [Drawer, RouterLink, RouterLinkActive, Tooltip],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.css',
+  host: { '(document:keydown.escape)': 'layout.cerrar()' },
 })
 export class Sidebar {
   private readonly router = inject(Router);
+  protected readonly layout = inject(LayoutStateService);
+
+  protected readonly claseMenu = computed(() =>
+    [
+      'app-sidebar',
+      this.layout.expandido() ? '' : 'app-sidebar--compacto',
+      this.layout.modo() === 'oculto' && !this.layout.superpuesto() ? 'app-sidebar--oculto' : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
 
   /** Vista Ejecutiva: estilo activo propio, no pertenece a ninguna sección resaltable. */
   readonly primaryItem: NavItem = {

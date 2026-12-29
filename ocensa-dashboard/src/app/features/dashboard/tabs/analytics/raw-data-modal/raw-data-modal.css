@@ -49,6 +49,24 @@
   background: var(--color-accent-light);
 }
 
+.raw-data__chip {
+  display: inline-flex;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.raw-data__chip--ok {
+  background: var(--color-green-light);
+  color: var(--color-green-dark);
+}
+
+.raw-data__chip--bad {
+  background: var(--color-danger-light);
+  color: var(--color-danger);
+}
+
 .raw-data__nota {
   margin: 0.75rem 0 0;
   color: var(--color-muted);

@@ -1,3 +1,7 @@
+@if (layout.superpuesto()) {
+  <div class="app-sidebar__backdrop" (click)="layout.cerrar()" aria-hidden="true"></div>
+}
+
 <p-drawer
   [visible]="true"
   [modal]="false"
@@ -5,7 +9,7 @@
   [closeOnEscape]="false"
   [showCloseIcon]="false"
   position="left"
-  styleClass="app-sidebar"
+  [styleClass]="claseMenu()"
 >
   <ng-template #header>
     <div class="app-sidebar__header">
@@ -19,6 +23,16 @@
           </span>
           <span class="app-sidebar__brand-subtitle">VISUALIZACIÓN E INTEGRACIÓN DE DATOS</span>
         </span>
+        @if (layout.superpuesto()) {
+          <button
+            type="button"
+            class="app-sidebar__close"
+            aria-label="Cerrar menú"
+            (click)="layout.cerrar()"
+          >
+            <i class="pi pi-times" aria-hidden="true"></i>
+          </button>
+        }
       </div>
       <div class="app-sidebar__meta">
         <span class="app-sidebar__pro">Ocensa</span>
@@ -29,13 +43,19 @@
 
   <nav class="app-sidebar__nav" aria-label="Navegación principal">
     <div class="app-sidebar__section">
-      <div class="app-sidebar__section-title">Módulos de control</div>
+      <div class="app-sidebar__section-title">
+        <span class="app-sidebar__section-text">Módulos de control</span>
+      </div>
       <a
         class="app-sidebar__item"
         [routerLink]="primaryItem.route"
         routerLinkActive="is-active-primary"
         [routerLinkActiveOptions]="{ exact: true }"
         ariaCurrentWhenActive="page"
+        [pTooltip]="primaryItem.label"
+        [tooltipDisabled]="layout.expandido()"
+        [attr.aria-label]="layout.expandido() ? null : primaryItem.label"
+        (click)="layout.cerrar()"
       >
         <i class="app-sidebar__item-icon" [class]="primaryItem.icon"></i>
         <span class="app-sidebar__item-label">{{ primaryItem.label }}</span>
@@ -46,7 +66,7 @@
     @for (section of sections; track section.title) {
       <div class="app-sidebar__section">
         <div class="app-sidebar__section-title" [class.section-active]="isSectionActive(section)">
-          {{ section.title }}
+          <span class="app-sidebar__section-text">{{ section.title }}</span>
           <span class="app-sidebar__section-dot"></span>
         </div>
         @for (item of section.items; track item.route) {
@@ -56,6 +76,10 @@
             routerLinkActive="is-active"
             #rla="routerLinkActive"
             ariaCurrentWhenActive="page"
+            [pTooltip]="item.label"
+            [tooltipDisabled]="layout.expandido()"
+            [attr.aria-label]="layout.expandido() ? null : item.label"
+            (click)="layout.cerrar()"
           >
             <i class="app-sidebar__item-icon" [class]="item.icon"></i>
             <span class="app-sidebar__item-label">{{ item.label }}</span>

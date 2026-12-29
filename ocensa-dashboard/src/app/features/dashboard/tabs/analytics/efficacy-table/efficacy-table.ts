@@ -1,16 +1,13 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { MenuItem } from 'primeng/api';
-import { MenuModule } from 'primeng/menu';
 import { TableModule } from 'primeng/table';
-import { TooltipModule } from 'primeng/tooltip';
 import { BacteriaEfficacyRow } from '../../../../../core/models/biocide-efficacy.model';
 import {
   chartToken,
   PLANCTONICA_TOKEN,
   PlanctonicaKey,
 } from '../../../../../shared/charts/chart-tokens';
-import { RawDataModal } from '../raw-data-modal/raw-data-modal';
+import { DetailButton } from '../detail-button/detail-button';
 
 type Tone = 'ok' | 'bad' | 'warn' | 'info' | 'neutral';
 interface Level {
@@ -36,19 +33,15 @@ function sampleControlLevel(value: number): Level {
 
 @Component({
   selector: 'app-efficacy-table',
-  imports: [CommonModule, TableModule, MenuModule, TooltipModule, RawDataModal],
+  imports: [CommonModule, TableModule, DetailButton],
   templateUrl: './efficacy-table.html',
   styleUrl: './efficacy-table.css',
 })
 export class EfficacyTable {
   readonly rows = input.required<BacteriaEfficacyRow[]>();
-  readonly totalSamples = input<number>(0);
 
-  /** Modal con los conteos crudos (menú ⋮ → "Ver datos en tabla"). */
-  protected readonly rawDataOpen = signal(false);
-  protected readonly menuItems: MenuItem[] = [
-    { label: 'Ver datos en tabla', icon: 'pi pi-table', command: () => this.rawDataOpen.set(true) },
-  ];
+  /** Pide abrir el modal de datos crudos (botón "Ver detalle"); lo muestra el padre. */
+  readonly verDetalle = output<void>();
 
   /** Resuelve el swatch de color de una fila (PLANCTONICA_TOKEN; la fila "Total" no tiene uno propio). */
   protected bacteriaColor(row: BacteriaEfficacyRow): string | null {

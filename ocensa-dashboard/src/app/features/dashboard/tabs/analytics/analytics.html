@@ -34,7 +34,7 @@
       <div class="analytics-efficacy__grid">
         <app-efficacy-table
           [rows]="bacteriaRows()"
-          [totalSamples]="totalSamplesCount()"
+          (verDetalle)="rawDataOpen.set(true)"
         />
 
         <div class="analytics-box-card analytics-efficacy__chart">
@@ -44,8 +44,10 @@
             [bare]="true"
             bodyHeight="390px"
             [tools]="boxTools"
+            [showDataItem]="false"
             exportName="biocida-thps-por-estado"
           >
+            <app-detail-button frameActions (click)="rawDataOpen.set(true)" />
             @if (thpsStatusChart().hasData) {
               <p-chart
                 type="bar"
@@ -67,29 +69,18 @@
               </header>
               <div class="analytics-diagnosis__grid">
                 <div class="analytics-diagnosis__card">
-                  <span class="analytics-diagnosis__badge">Relación residual vs. control</span>
-                  <p class="analytics-thps-delta">
-                    <strong>Controlado:</strong> Muestra posterior a una inyección en la que los 4 grupos de bacterias 
-                                        (BSR, BPA, BHT, BAnT) quedaron en 10² Bact/mL o menos. <strong>No controlado:</strong> Al menos una
-                    bacteria superó 10². Cada barra es el THPS promedio de las muestras de ese grupo; las muestras
-                    «antes» no se incluyen.
-                  </p>
+                  <span class="analytics-diagnosis__badge">Cómo leer la gráfica</span>
+                  <p>Cada barra es el THPS residual promedio de las muestras de ese estado.</p>
+                  <ul class="analytics-diagnosis__list">
+                    <li><strong>Controlado:</strong> todas las bacterias en 10² Bact/mL o menos.</li>
+                    <li><strong>No controlado:</strong> al menos una bacteria por encima de 10².</li>
+                  </ul>
                 </div>
                 <div class="analytics-diagnosis__card">
                   <span class="analytics-diagnosis__badge">Tamaño de muestra</span>
                   <p>{{ d.reliability.detail }}</p>
                 </div>
               </div>
-              @if (d.windowSummary; as c) {
-                <p class="analytics-diagnosis__footer">
-                  Control por ventana: es el % de inyecciones en que todas las muestras posteriores quedaron bajo el
-                  umbral (una sola muestra fuera lo marca como no controlado).
-                  <strong [attr.data-tone]="c.tone">{{ c.percent | number: '1.0-1' }}% ({{ c.label }})</strong>
-                  @if (c.reboundDays != null) {
-                    · Rebote promedio: <strong>{{ c.reboundDays | number: '1.0-1' }} días</strong>
-                  }
-                </p>
-              }
             </section>
           }
         </div>
@@ -105,11 +96,18 @@
   } @else if (review.error()) {
     <p>No se pudo cargar el control de biocida.</p>
   } @else if (windows().length) {
-    <div class="analytics-boxes__titles">
-      <h2 class="analytics-boxes__title">Variables de proceso por estado de control</h2>
-      <p class="analytics-boxes__subtitle">
-        Comparativa de rangos intercuartiles (IQR), medianas y valores atípicos (outliers).
-      </p>
+    <div class="analytics-boxes__head">
+      <div class="analytics-boxes__titles">
+        <h2 class="analytics-boxes__title">Variables de proceso por estado de control</h2>
+        <p class="analytics-boxes__subtitle">
+          Comparativa de rangos intercuartiles (IQR), medianas y valores atípicos (outliers).
+        </p>
+      </div>
+      <app-detail-button
+        label="Selección de variables"
+        icon="fa-solid fa-square-poll-vertical"
+        (click)="variableSelectionOpen.set(true)"
+      />
     </div>
 
     <div class="metrics-grid">
@@ -151,7 +149,6 @@
             <th>THPS (%)</th>
             <th>BSW (%)</th>
             <th>Dosis inyectada</th>
-            <th>Temperatura (°C)</th>
             <th>Volumen real</th>
             <th>pH</th>
             <th>H2S</th>
@@ -176,7 +173,6 @@
             <td>{{ w.thpsPercent ?? '—' }}</td>
             <td>{{ w.bswPercent ?? '—' }}</td>
             <td>{{ w.actualInjectedDose ?? '—' }}</td>
-            <td>{{ w.temperatureC ?? '—' }}</td>
             <td>{{ w.realVolume ?? '—' }}</td>
             <td>{{ w.ph ?? '—' }}</td>
             <td>{{ w.h2S ?? '—' }}</td>
@@ -187,7 +183,7 @@
         </ng-template>
         <ng-template pTemplate="emptymessage">
           <tr>
-            <td colspan="13">Sin registros para los filtros seleccionados.</td>
+            <td colspan="12">Sin registros para los filtros seleccionados.</td>
           </tr>
         </ng-template>
       </p-table>
@@ -196,3 +192,11 @@
     <p>Selecciona un tanque para ver el control de biocida.</p>
   }
 </div>
+
+@if (rawDataOpen()) {
+  <app-raw-data-modal (closed)="rawDataOpen.set(false)" />
+}
+
+@if (variableSelectionOpen()) {
+  <app-variable-selection-modal (closed)="variableSelectionOpen.set(false)" />
+}

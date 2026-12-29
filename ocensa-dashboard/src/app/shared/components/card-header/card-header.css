@@ -68,3 +68,20 @@
 .card-header__actions:empty {
   display: none;
 }
+
+/* Celular: las acciones bajan a su propia fila en vez de aplastar el título */
+@media (max-width: 767.98px) {
+  :host {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  /* Ancho que deja lugar al ícono (40px + separación) para que siga en la misma fila */
+  .card-header__titles {
+    flex: 1 1 calc(100% - 40px - 0.75rem);
+  }
+
+  .card-header__actions {
+    flex-wrap: wrap;
+  }
+}

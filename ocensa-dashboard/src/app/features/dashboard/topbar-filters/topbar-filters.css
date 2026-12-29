@@ -419,3 +419,46 @@
   color: var(--text-color-secondary, #666);
   font-size: 14px;
 }
+
+/* Celular: filtros en dos columnas, a todo el ancho */
+@media (max-width: 767.98px) {
+  .topbar-filters {
+    padding: 12px;
+  }
+
+  .topbar-filters__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    width: 100%;
+    padding: 0 0 12px;
+  }
+
+  .topbar-filters__field:not(:last-child) {
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  :host ::ng-deep .topbar-filters__select.p-select,
+  :host ::ng-deep .topbar-filters__select.p-multiselect {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+  }
+
+  :host ::ng-deep .topbar-filters__select .p-select-label,
+  :host ::ng-deep .topbar-filters__select .p-multiselect-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-actions,
+  .topbar-actions p-button,
+  :host ::ng-deep .topbar-actions .p-button {
+    width: 100%;
+  }
+
+  .modal-footer > * {
+    flex-basis: 100%;
+  }
+}

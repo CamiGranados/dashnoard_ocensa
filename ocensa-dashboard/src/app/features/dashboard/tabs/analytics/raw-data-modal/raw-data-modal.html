@@ -6,7 +6,7 @@
   [dismissableMask]="true"
   [draggable]="false"
   [baseZIndex]="2000"
-  [style]="{ width: 'min(820px, 94vw)' }"
+  [style]="{ width: 'min(1000px, 94vw)' }"
 >
   @if (review.isLoading()) {
     <p class="raw-data__estado">Cargando datos…</p>
@@ -24,6 +24,8 @@
             <th scope="col">BPA <span>(bact/ml)</span></th>
             <th scope="col">BHT <span>(bact/ml)</span></th>
             <th scope="col">BAnT <span>(bact/ml)</span></th>
+            <th scope="col">% THPS</th>
+            <th scope="col">Estado</th>
           </tr>
         </thead>
         <tbody>
@@ -36,6 +38,14 @@
               <td>{{ fila.bpa ?? '—' }}</td>
               <td>{{ fila.bht ?? '—' }}</td>
               <td>{{ fila.bant ?? '—' }}</td>
+              <td>{{ fila.thps === null ? '—' : (fila.thps | number: '1.1-1') + '%' }}</td>
+              <td>
+                @if (fila.controlado) {
+                  <span class="raw-data__chip raw-data__chip--ok">Controlado</span>
+                } @else {
+                  <span class="raw-data__chip raw-data__chip--bad">No controlado</span>
+                }
+              </td>
             </tr>
           }
         </tbody>
@@ -43,7 +53,9 @@
     </div>
     <p class="raw-data__nota">
       {{ filas().length }} registros (Prebache, Postbache y Seguimiento), los mismos que cuenta la
-      tabla de eficacia.
+      tabla de eficacia. <strong>Controlado:</strong> todos los grupos medidos en la muestra quedaron
+      en 10² bact/ml o menos. El THPS promedio por estado usa todas las muestras de esta
+      tabla que tienen dato de % THPS.
     </p>
   } @else {
     <p class="raw-data__estado">Sin registros para los filtros seleccionados.</p>

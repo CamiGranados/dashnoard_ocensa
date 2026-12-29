@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TableModule } from 'primeng/table';
 import { ChartModule } from 'primeng/chart';
@@ -29,6 +29,9 @@ import type { Chart } from 'chart.js';
 import { boxAnnotationsPlugin, BoxAnnotationsOptions, isOutlierHovered } from '../../../../shared/charts/boxplot-card/boxplot-annotations.plugin';
 import { boxplotStatsFromGroup } from '../../../../shared/charts/boxplot-stats';
 import { EfficacyTable } from './efficacy-table/efficacy-table';
+import { DetailButton } from './detail-button/detail-button';
+import { RawDataModal } from './raw-data-modal/raw-data-modal';
+import { VariableSelectionModal } from './variable-selection-modal/variable-selection-modal';
 import { barValueLabelsPlugin } from './analytics.plugins';
 import { boxVariableConfig } from './boxplot-variables.config';
 
@@ -80,7 +83,7 @@ function bacteriaRow(
 
 @Component({
   selector: 'app-analytics',
-  imports: [CommonModule, TableModule, ChartModule, KpiCard, ChartLegend, ChartFrame, EfficacyTable, BoxplotCard],
+  imports: [CommonModule, TableModule, ChartModule, KpiCard, ChartLegend, ChartFrame, EfficacyTable, BoxplotCard, DetailButton, RawDataModal, VariableSelectionModal],
   templateUrl: './analytics.html',
   styleUrl: './analytics.css',
 })
@@ -150,7 +153,7 @@ export class Analytics {
     { label: 'No controlado', color: chartToken(BIOCIDE_GROUP_TOKEN.notControlled, '#c0392b'), shape: 'circle' },
   ];
 
-  // Sólo descargar/expandir/tabla/copiar: con 2 categorías por variable el zoom/pan no aporta.
+  // Sólo descargar/expandir/copiar (los datos se ven con "Ver detalle"): con 2 categorías por variable el zoom/pan no aporta.
   protected readonly boxTools: readonly ChartTool[] = ['download', 'expand', 'more'];
 
   constructor() {
@@ -320,8 +323,11 @@ export class Analytics {
     ];
   });
 
-  /** Total de muestras evaluadas (badge de la cabecera de la tabla de bacterias). */
-  readonly totalSamplesCount = computed(() => this.bySample()?.evaluatedSamplesCount ?? 0);
+  /** Modal de datos crudos: lo abren los botones "Ver detalle" de la tabla y de la gráfica THPS. */
+  protected readonly rawDataOpen = signal(false);
+
+  /** Modal con la estadística que justifica las variables de los boxplots. */
+  protected readonly variableSelectionOpen = signal(false);
 
   // THPS promedio (Controlado vs No controlado): mismos tokens/colores que el boxplot de arriba.
   readonly thpsStatusChart = computed(() => {
@@ -377,9 +383,8 @@ export class Analytics {
     };
   });
 
-  // Diagnóstico de principio activo, derivado de THPS por estado y % de control de ventana.
-  // Los cortes de 50/80 % del tono del pie son criterio de presentación del frontend, no vienen
-  // del backend. La lectura de residual sólo depende del signo de la diferencia entre estados.
+  // Diagnóstico de principio activo, derivado de THPS por estado. La lectura de residual sólo
+  // depende del signo de la diferencia entre estados.
   readonly activeDiagnosis = computed(() => {
     const rows = this.thpsByControlStatus();
     const controlled = rows.find((r) => r.controlled) ?? null;
@@ -411,22 +416,10 @@ export class Analytics {
     const reliability = {
       title: 'Confiabilidad de la lectura',
       tone: 'ok',
-      detail: `Muestras analizadas: ${controlled?.samplesCount ?? 0} controladas y ${notControlled?.samplesCount ?? 0} no controladas. Con pocas muestras la diferencia es una tendencia, no una conclusión estadística.`,
+      detail: `${controlled?.samplesCount ?? 0} controladas y ${notControlled?.samplesCount ?? 0} no controladas, entre Prebache, Postbache y Seguimiento con dato de THPS. Con pocas muestras, la diferencia es solo una tendencia.`,
     };
 
-    const w = this.byInjectionWindow();
-    const windowControl = w?.controlPercent ?? null;
-    const windowSummary =
-      windowControl == null
-        ? null
-        : {
-            percent: windowControl,
-            label: windowControl < 50 ? 'Crítico' : windowControl < 80 ? 'Moderado' : 'Óptimo',
-            tone: windowControl < 50 ? 'danger' : windowControl < 80 ? 'warn' : 'ok',
-            reboundDays: w?.averageDaysToRebound ?? null,
-          };
-
-    return { residual, reliability, windowSummary };
+    return { residual, reliability };
   });
 
   // Diferencia entre el THPS promedio de "No controlado" y "Controlado", en puntos porcentuales.

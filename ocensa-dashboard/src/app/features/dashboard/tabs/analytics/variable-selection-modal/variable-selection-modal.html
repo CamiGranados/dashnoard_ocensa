@@ -1,0 +1,81 @@
+<p-dialog
+  [header]="'Selección de variables' + (tankName() ? ' · ' + tankName() : '')"
+  [visible]="true"
+  (visibleChange)="closed.emit()"
+  [modal]="true"
+  [dismissableMask]="true"
+  [draggable]="false"
+  [baseZIndex]="2000"
+  [style]="{ width: 'min(960px, 94vw)' }"
+>
+  @if (review.isLoading()) {
+    <p class="var-sel__estado">Calculando la estadística…</p>
+  } @else if (review.error()) {
+    <p class="var-sel__estado">No se pudo calcular la estadística. Intente de nuevo.</p>
+  } @else if (data(); as d) {
+    @if (windowsCount()) {
+      <p class="var-sel__resumen">
+        {{ windowsCount() }} ventanas evaluadas: {{ d.controlledWindows }} controladas y
+        {{ d.notControlledWindows }} no controladas · Prueba U de Mann-Whitney
+      </p>
+      <p class="var-sel__titular">{{ headline() }}</p>
+
+      <div class="var-sel__wrap" tabindex="0" role="region" aria-label="Estadística por variable">
+        <table class="var-sel__tabla">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col" class="var-sel__variable">Variable (día de la inyección)</th>
+              <th scope="col">Controló <span>promedio</span></th>
+              <th scope="col">No controló <span>promedio</span></th>
+              <th scope="col">Diferencia</th>
+              <th scope="col">Valor p</th>
+              <th scope="col">Resultado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (v of d.variables; track v.variable) {
+              <tr>
+                <td>{{ $index + 1 }}</td>
+                <th scope="row" class="var-sel__variable">{{ label(v.label) }}</th>
+                <td class="var-sel__ok">
+                  {{ fmt(v.controlledMean) }} <span>n = {{ v.controlledCount }}</span>
+                </td>
+                <td class="var-sel__bad">
+                  {{ fmt(v.notControlledMean) }} <span>n = {{ v.notControlledCount }}</span>
+                </td>
+                <td>{{ fmtDifference(v.difference) }}</td>
+                <td class="var-sel__p">{{ fmtP(v.pValue) }}</td>
+                <td>
+                  @if (v.significant === null) {
+                    <span class="var-sel__chip">Sin datos suficientes</span>
+                  } @else if (v.significant) {
+                    <span class="var-sel__chip var-sel__chip--si">Significativa</span>
+                  } @else {
+                    <span class="var-sel__chip">No significativa</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="var-sel__nota">
+        <p>
+          <strong>Cómo leerla:</strong> las variables van de mayor a menor evidencia de que cambian
+          entre los dos grupos. Un valor p menor que {{ fmt(d.significanceLevel) }} indica que la
+          diferencia difícilmente se debe al azar. La prueba compara el orden de los datos, no los
+          promedios, así que un valor extremo puede mover el promedio sin cambiar el resultado.
+        </p>
+        <p>
+          El resultado depende del tanque y de los filtros seleccionados, y cada grupo necesita al
+          menos {{ d.minGroupSize }} datos. Muestra una asociación con el control, no que la
+          variable sea la causa.
+        </p>
+      </div>
+    } @else {
+      <p class="var-sel__estado">Sin ventanas evaluadas para los filtros seleccionados.</p>
+    }
+  }
+</p-dialog>

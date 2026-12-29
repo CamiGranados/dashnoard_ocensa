@@ -217,3 +217,36 @@
 .corrosion__type-btn--active:hover {
   background: #115e59;
 }
+
+@media (max-width: 767.98px) {
+  .header {
+    margin-top: 1.25rem;
+    margin-inline: 0.5rem;
+  }
+
+  .corrosion_card,
+  .corrosion_series-card {
+    width: 100%;
+  }
+
+  .corrosion_series-card {
+    flex-wrap: nowrap;
+  }
+
+  .corrosion_series-name {
+    flex: 1;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .corrosion__window {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+    padding-inline: 0.5rem;
+  }
+
+  .corrosion__slider {
+    flex: none;
+  }
+}
